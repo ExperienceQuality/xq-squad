@@ -12,9 +12,10 @@ RETIRED_FLAG=""
 ALLOW_DOWNGRADE=false
 LOCAL_ARCHIVE=""
 LOCAL_CHECKSUM=""
+RUNTIME=""
 
 usage() {
-  echo "Usage: update.sh --target PATH --version vX.Y.Z [--repo OWNER/REPO] [--archive PATH] [--checksum PATH] [--yes] [--remove-retired|--keep-retired] [--allow-downgrade]"
+  echo "Usage: update.sh --target PATH --version vX.Y.Z [--runtime cursor|codex|both] [--repo OWNER/REPO] [--archive PATH] [--checksum PATH] [--yes] [--remove-retired|--keep-retired] [--allow-downgrade]"
   exit 2
 }
 
@@ -22,6 +23,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
+    --runtime) RUNTIME="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --archive) LOCAL_ARCHIVE="$2"; shift 2 ;;
     --checksum) LOCAL_CHECKSUM="$2"; shift 2 ;;
@@ -34,6 +36,13 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
+
+if [ -n "$RUNTIME" ]; then
+  case "$RUNTIME" in
+    cursor|codex|both) ;;
+    *) echo "Error: --runtime must be cursor|codex|both, got $RUNTIME" >&2; exit 1 ;;
+  esac
+fi
 
 if [ -z "$TARGET" ] || [ -z "$VERSION" ]; then
   echo "Error: --target and --version are required" >&2
@@ -91,6 +100,8 @@ const d = a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 console.log(d < 0 ? 'older' : d > 0 ? 'newer' : 'same');
 " "$VERSION" "$CURRENT_VERSION")"
 
+CURRENT_RUNTIME="$(node -e "const s=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.stdout.write(s.runtime||'cursor')" "$STATE_FILE")"
+
 if [ "$VERSION_ORDER" = "same" ]; then
   if [ "$RETIRED_FLAG" = "--remove-retired" ]; then
     INSTALLED_UPGRADE="$TARGET/.squad/scripts/upgrade-managed.mjs"
@@ -99,13 +110,34 @@ if [ "$VERSION_ORDER" = "same" ]; then
     node "$INSTALLED_UPGRADE" --retired-only "$TARGET" --retired=remove
     exit 0
   fi
-  # An install made without Node 22+ has no squad hooks; rerunning update.sh
-  # at the same version installs them.
-  if [ -f "$TARGET/.cursor/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.cursor/hooks.json"; then
-    echo "Already at $VERSION. No update needed."
-    exit 0
+  # Same version + explicit --runtime change (e.g. cursor -> both) continues.
+  if [ -n "$RUNTIME" ] && [ "$RUNTIME" != "$CURRENT_RUNTIME" ]; then
+    echo "Already at $VERSION; switching runtime $CURRENT_RUNTIME -> $RUNTIME."
+  else
+    # An install made without Node 22+ has no squad hooks; rerunning update.sh
+    # at the same version installs them.
+    _need_hooks=false
+    case "${RUNTIME:-$CURRENT_RUNTIME}" in
+      cursor|both)
+        if ! { [ -f "$TARGET/.cursor/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.cursor/hooks.json"; }; then
+          _need_hooks=true
+        fi
+        ;;
+    esac
+    case "${RUNTIME:-$CURRENT_RUNTIME}" in
+      codex|both)
+        if ! { [ -f "$TARGET/.codex/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.codex/hooks.json"; }; then
+          _need_hooks=true
+        fi
+        ;;
+    esac
+    if [ "$_need_hooks" = true ]; then
+      echo "Already at $VERSION, but squad runtime hooks are not installed; installing them."
+    else
+      echo "Already at $VERSION. No update needed."
+      exit 0
+    fi
   fi
-  echo "Already at $VERSION, but the squad Cursor hooks are not installed; installing them."
 fi
 
 if [ "$VERSION_ORDER" = "older" ] && [ "$ALLOW_DOWNGRADE" != true ]; then
@@ -118,7 +150,7 @@ fi
 # paths that overlap squad files require confirmation (or --yes).
 DIRTY_PATHS="$(git -C "$TARGET" status --porcelain --untracked-files=no 2>/dev/null | sed -e 's/^...//' -e 's/.* -> //' -e 's/^"//' -e 's/"$//' || true)"
 if [ -n "$DIRTY_PATHS" ]; then
-  OVERLAP="$(printf '%s\n' "$DIRTY_PATHS" | grep -E '^(AGENTS\.md|\.devin/|\.squad/|\.cursor/)' || true)"
+  OVERLAP="$(printf '%s\n' "$DIRTY_PATHS" | grep -E '^(AGENTS\.md|\.devin/|\.squad/|\.cursor/|\.codex/|\.agents/)' || true)"
   if [ -z "$OVERLAP" ]; then
     echo "Note: uncommitted changes exist outside squad-managed paths; proceeding."
   else
@@ -196,6 +228,14 @@ elif (: </dev/tty) 2>/dev/null; then
   fi
 fi
 
-node "$UPGRADE_MANAGED" "$TARGET" "$NEW_DIR" "$VERSION" --retired="$RETIRED_POLICY"
+# Preserve install-state runtime unless --runtime overrides.
+if [ -z "$RUNTIME" ]; then
+  RUNTIME="$CURRENT_RUNTIME"
+fi
 
-echo "XQ Squad updated to $VERSION in $TARGET"
+node "$UPGRADE_MANAGED" "$TARGET" "$NEW_DIR" "$VERSION" --retired="$RETIRED_POLICY" --runtime="$RUNTIME"
+
+echo "XQ Squad updated to $VERSION in $TARGET (runtime=$RUNTIME)"
+if [ "$RUNTIME" = "codex" ] || [ "$RUNTIME" = "both" ]; then
+  echo "XQ Squad: Codex hooks require trusting the project and reviewing each hook hash in Codex before they run (fail-open until trusted)."
+fi

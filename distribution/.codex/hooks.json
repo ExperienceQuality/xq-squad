@@ -1,0 +1,30 @@
+{
+  "description": "XQ Squad Codex guardrails. Project must be trusted and each hook hash reviewed before these run.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .codex/hooks/xq-squad-scope-guard.mjs",
+            "timeout": 15,
+            "statusMessage": "XQ Squad scope guard"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .codex/hooks/xq-squad-verify-reminder.mjs",
+            "timeout": 15,
+            "statusMessage": "XQ Squad verify reminder"
+          }
+        ]
+      }
+    ]
+  }
+}

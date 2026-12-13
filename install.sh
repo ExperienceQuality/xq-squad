@@ -11,9 +11,10 @@ DRY_RUN=false
 ASSUME_YES=false
 LOCAL_ARCHIVE=""
 LOCAL_CHECKSUM=""
+RUNTIME="cursor"
 
 usage() {
-  echo "Usage: install.sh --target PATH --version vX.Y.Z [--repo OWNER/REPO] [--archive PATH] [--checksum PATH] [--dry-run] [--yes]"
+  echo "Usage: install.sh --target PATH --version vX.Y.Z [--runtime cursor|codex|both] [--repo OWNER/REPO] [--archive PATH] [--checksum PATH] [--dry-run] [--yes]"
   exit 2
 }
 
@@ -21,6 +22,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --target) TARGET="$2"; shift 2 ;;
     --version) VERSION="$2"; shift 2 ;;
+    --runtime) RUNTIME="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --archive) LOCAL_ARCHIVE="$2"; shift 2 ;;
     --checksum) LOCAL_CHECKSUM="$2"; shift 2 ;;
@@ -30,6 +32,11 @@ while [ $# -gt 0 ]; do
     *) echo "Unknown option: $1" >&2; usage ;;
   esac
 done
+
+case "$RUNTIME" in
+  cursor|codex|both) ;;
+  *) echo "Error: --runtime must be cursor|codex|both, got $RUNTIME" >&2; exit 1 ;;
+esac
 
 if [ -z "$TARGET" ] || [ -z "$VERSION" ]; then
   echo "Error: --target and --version are required" >&2
@@ -68,12 +75,12 @@ sha256_file() {
 [ -d "$TARGET/.git" ] || error "target is not a git repository: $TARGET"
 
 # Preflight: git state. Untracked files and uncommitted changes outside the
-# squad-managed paths (AGENTS.md, .squad/, .cursor/) are the consumer's own —
-# they trigger a note only. Dirty paths that overlap squad files require
-# confirmation (or --yes non-interactively).
+# squad-managed paths (AGENTS.md, .squad/, .cursor/, .codex/, .agents/) are the
+# consumer's own — they trigger a note only. Dirty paths that overlap squad
+# files require confirmation (or --yes non-interactively).
 DIRTY_PATHS="$(git -C "$TARGET" status --porcelain --untracked-files=no 2>/dev/null | sed -e 's/^...//' -e 's/.* -> //' -e 's/^"//' -e 's/"$//' || true)"
 if [ -n "$DIRTY_PATHS" ]; then
-  OVERLAP="$(printf '%s\n' "$DIRTY_PATHS" | grep -E '^(AGENTS\.md|\.squad/|\.cursor/)' || true)"
+  OVERLAP="$(printf '%s\n' "$DIRTY_PATHS" | grep -E '^(AGENTS\.md|\.squad/|\.cursor/|\.codex/|\.agents/)' || true)"
   if [ -z "$OVERLAP" ]; then
     echo "Note: uncommitted changes exist outside squad-managed paths; proceeding."
   else
@@ -159,9 +166,10 @@ WRITE_STATE="$EXTRACT_DIR/.squad/scripts/write-install-state.mjs"
 [ -f "$MERGE_AGENTS" ] || error "archive missing .squad/scripts/merge-agents.mjs"
 [ -f "$WRITE_STATE" ] || error "archive missing .squad/scripts/write-install-state.mjs"
 MERGE_HOOKS="$EXTRACT_DIR/.squad/scripts/merge-cursor-hooks.mjs"
+MERGE_CODEX_HOOKS="$EXTRACT_DIR/.squad/scripts/merge-codex-hooks.mjs"
 
-# Node 22+ runs the helper scripts and the Cursor hooks. Without it the rest
-# installs with the POSIX fallbacks, but .cursor/hooks.json is not written or
+# Node 22+ runs the helper scripts and runtime hooks. Without it the rest
+# installs with the POSIX fallbacks, but hooks.json files are not written or
 # merged: hooks.json entries pointing at a missing or too-old Node would fail.
 NODE_OK=false
 if command -v node >/dev/null 2>&1; then
@@ -169,6 +177,7 @@ if command -v node >/dev/null 2>&1; then
   if [ -n "$_node_major" ] && [ "$_node_major" -ge 22 ]; then NODE_OK=true; fi
 fi
 HOOKS_SKIPPED=false
+CODEX_HOOKS_SKIPPED=false
 
 # POSIX fallback for merge-agents.mjs, used when Node.js is unavailable.
 # Strips any existing managed block (between the marker lines, inclusive) from
@@ -211,12 +220,19 @@ write_install_state_posix() {
     find "$3" -type f | LC_ALL=C sort | while IFS= read -r _f; do
       _rel="${_f#$3/}"
       case "$_rel" in
-        AGENTS.md|.squad/*|.cursor/*) ;;
+        AGENTS.md|.squad/*) ;;
+        .cursor/*)
+          case "$RUNTIME" in cursor|both) ;; *) continue ;; esac
+          ;;
+        .codex/*|.agents/*)
+          case "$RUNTIME" in codex|both) ;; *) continue ;; esac
+          ;;
         *) continue ;;
       esac
       if [ "$_rel" = ".cursor/hooks.json" ] && [ "$HOOKS_SKIPPED" = true ]; then continue; fi
+      if [ "$_rel" = ".codex/hooks.json" ] && [ "$CODEX_HOOKS_SKIPPED" = true ]; then continue; fi
       _hash="$(sha256_file "$_f")"
-      if [ "$_rel" = ".cursor/hooks.json" ] && [ -f "$1/$_rel" ]; then
+      if { [ "$_rel" = ".cursor/hooks.json" ] || [ "$_rel" = ".codex/hooks.json" ]; } && [ -f "$1/$_rel" ]; then
         _hash="$(sha256_file "$1/$_rel")"
       elif [ "$_rel" != "AGENTS.md" ] && [ -f "$1/$_rel" ] && [ "$(sha256_file "$1/$_rel")" != "$_hash" ]; then
         continue
@@ -227,6 +243,7 @@ write_install_state_posix() {
     done
     printf '\n  },\n'
     printf '  "retired_files": {},\n'
+    printf '  "runtime": "%s",\n' "$RUNTIME"
     # Copy the ownership object verbatim from squad.json (from the
     # "ownership": { line through its closing brace at the same indentation).
     sed -n '/"ownership"[[:space:]]*:[[:space:]]*{/,/^  }/p' "$_squad_json"
@@ -237,7 +254,7 @@ write_install_state_posix() {
 # Copy an adapter directory file by file. Existing consumer files that differ
 # are kept; the distributed version is written next to them as
 # <file>.squad-upstream and they stay consumer-owned (not recorded as managed).
-# .cursor/hooks.json is merge-managed: squad entries are merged into it.
+# .cursor/hooks.json and .codex/hooks.json are merge-managed.
 KEPT_FILES=""
 copy_adapter_dir() {
   _item="$1"
@@ -245,6 +262,10 @@ copy_adapter_dir() {
     _dst="$TARGET/$_f"
     if [ "$_f" = ".cursor/hooks.json" ] && [ "$NODE_OK" != true ]; then
       HOOKS_SKIPPED=true
+      continue
+    fi
+    if [ "$_f" = ".codex/hooks.json" ] && [ "$NODE_OK" != true ]; then
+      CODEX_HOOKS_SKIPPED=true
       continue
     fi
     mkdir -p "$(dirname "$_dst")"
@@ -255,6 +276,11 @@ copy_adapter_dir() {
         [ -e "$_dst.squad-upstream" ] || cp "$EXTRACT_DIR/$_f" "$_dst.squad-upstream"
         KEPT_FILES="$KEPT_FILES $_f"
       fi
+    elif [ "$_f" = ".codex/hooks.json" ]; then
+      if ! node "$MERGE_CODEX_HOOKS" "$_dst" "$EXTRACT_DIR/$_f" "$_dst"; then
+        [ -e "$_dst.squad-upstream" ] || cp "$EXTRACT_DIR/$_f" "$_dst.squad-upstream"
+        KEPT_FILES="$KEPT_FILES $_f"
+      fi
     elif [ "$(sha256_file "$_dst")" != "$(sha256_file "$EXTRACT_DIR/$_f")" ]; then
       cp "$EXTRACT_DIR/$_f" "$_dst.squad-upstream"
       KEPT_FILES="$KEPT_FILES $_f"
@@ -262,8 +288,16 @@ copy_adapter_dir() {
   done
 }
 
+# Select adapter roots for --runtime (default cursor keeps existing consumers).
+ADAPTER_ITEMS=""
+case "$RUNTIME" in
+  cursor) ADAPTER_ITEMS=".cursor" ;;
+  codex) ADAPTER_ITEMS=".codex .agents" ;;
+  both) ADAPTER_ITEMS=".cursor .codex .agents" ;;
+esac
+
 # Copy distribution files to target
-for item in AGENTS.md .cursor .squad; do
+for item in AGENTS.md .squad $ADAPTER_ITEMS; do
   src="$EXTRACT_DIR/$item"
   [ -e "$src" ] || continue
   if [ "$item" = "AGENTS.md" ]; then
@@ -286,16 +320,21 @@ done
 
 # Record install state
 if [ "$NODE_OK" = true ]; then
-  node "$WRITE_STATE" "$TARGET" "$VERSION" "$EXTRACT_DIR"
+  node "$WRITE_STATE" "$TARGET" "$VERSION" "$EXTRACT_DIR" "$RUNTIME"
 else
   write_install_state_posix "$TARGET" "$VERSION" "$EXTRACT_DIR"
 fi
 
-echo "XQ Squad $VERSION installed into $TARGET"
+echo "XQ Squad $VERSION installed into $TARGET (runtime=$RUNTIME)"
 if [ -n "$KEPT_FILES" ]; then
   echo "Kept existing consumer files (upstream version written to <file>.squad-upstream):"
   for _f in $KEPT_FILES; do echo "  $_f"; done
 fi
 if [ "$HOOKS_SKIPPED" = true ]; then
   echo "XQ Squad: Node 22+ not found, so Cursor hooks were NOT installed and guardrails are UNENFORCED. Install Node 22+ and rerun update.sh." >&2
+fi
+if [ "$CODEX_HOOKS_SKIPPED" = true ]; then
+  echo "XQ Squad: Node 22+ not found, so Codex hooks were NOT installed. Install Node 22+ and rerun update.sh. Codex also requires project trust + hook-hash review before hooks fire." >&2
+elif [ "$RUNTIME" = "codex" ] || [ "$RUNTIME" = "both" ]; then
+  echo "XQ Squad: Codex hooks require trusting the project and reviewing each hook hash in Codex before they run (fail-open until trusted)."
 fi

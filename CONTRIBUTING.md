@@ -31,7 +31,7 @@ Never add a Lead subagent. The Lead is the main agent session.
 - Skills: `distribution/.cursor/skills/<name>/SKILL.md`
 - Rules: `distribution/.cursor/rules/<name>.mdc`
 - Removing a shipped file: list it (or its prefix) in `distribution/.squad/retired.json` with `since` and `reason`, so upgrades report it as retired instead of leaving it managed.
-- Cursor is the only supported runtime; `scripts/validate-cursor-adapter.mjs` rejects other runtimes, `devin_profile`, and `.devin/` paths.
+- Supported runtimes: Cursor and Codex. `scripts/validate-cursor-adapter.mjs` rejects retired Devin keys/paths and unknown runtimes.
 - Keep `AGENTS.md` small; use skills and workflows for detailed procedures.
 
 ## Compatibility

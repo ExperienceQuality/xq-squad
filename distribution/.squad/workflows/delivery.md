@@ -56,8 +56,10 @@ Workflow may terminate with `FAILED`, `CANCELLED`, or `BLOCKED`.
 
 - Follow `goldfish-review.md`. Stop at `BLOCKED` until goldfish review returns.
 - Packet: user request, acceptance criteria, diff, test commands only.
-- No Task subagent reviewer, no same-session review, no side chats.
-- Include the user's pasted verdict verbatim in Delivery.
+- No Task/custom-subagent reviewer, no same-session review.
+- Cursor: new user-opened chat (no side chats). Codex: `goldfish-review-codex.mjs`
+  / `codex exec --sandbox read-only --ephemeral` (fresh each time; BLOCKED on failure).
+- Include the reviewer verdict verbatim in Delivery.
 
 ## Verification
 

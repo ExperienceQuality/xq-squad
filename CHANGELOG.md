@@ -1,5 +1,39 @@
 # Changelog
 
+## [3.1.0] - 2026-12-13
+
+### Added
+
+- Codex runtime adapter (CLI, desktop app, IDE extension) alongside Cursor
+  ([#45](https://github.com/ExperienceQuality/xq-squad/issues/45)):
+  `.codex/agents/*.toml`, `.codex/rules/git-guard.rules`, `.codex/hooks.json`,
+  shared skills under `.agents/skills/`.
+- `install.sh` / `update.sh` `--runtime cursor|codex|both` (default `cursor`);
+  choice recorded in `.squad/install-state.json` and preserved on upgrade.
+- Automated Goldfish Review on Codex via
+  `node .squad/scripts/goldfish-review-codex.mjs`
+  (`codex exec --sandbox read-only --ephemeral`). Cursor keeps the v3.0.0
+  manual new-chat paste flow.
+- `docs/codex-compatibility-report.md` and `scripts/validate-codex-adapter.mjs`.
+
+### Changed
+
+- Concurrent-delivery claims moved to `<main-checkout>/.squad/run/` (outside
+  `.git`, Codex `workspace-write` friendly). Legacy
+  `<git-common-dir>/squad/run/` migrates once when present.
+- Portable `AGENTS.md` Lead contract for Cursor + Codex; `.squad/` docs no
+  longer Cursor-only.
+- Ownership globs expanded for `.agents/skills/**`, `.codex/**` (additive).
+
+### Upgrade
+
+- Existing Cursor consumers: `update.sh --version v3.1.0` (default runtime
+  stays `cursor`).
+- Adopt Codex: `update.sh --version v3.1.0 --runtime codex` or `--runtime both`.
+- Codex hooks need project trust + per-hook hash review before they fire.
+- Git worktree/commit under Codex may need a writable `.git` (see README Codex
+  sandbox notes).
+
 ## [3.0.0] - 2026-11-26
 
 ### Removed

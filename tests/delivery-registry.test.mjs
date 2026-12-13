@@ -32,7 +32,11 @@ function setupRepo() {
   git(['init', '-b', 'main'], dir);
   git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '--allow-empty', '-m', 'init'], dir);
   const commonDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], dir);
-  return { dir, commonDir: realpathSync(commonDir), registryPath: join(realpathSync(commonDir), 'squad', 'run') };
+  return {
+    dir,
+    commonDir: realpathSync(commonDir),
+    registryPath: join(realpathSync(dir), '.squad', 'run'),
+  };
 }
 
 function makeRecord(root, over = {}) {
@@ -244,9 +248,9 @@ test('record filename must match its deliveryId (no alias hiding)', async () => 
   assert.equal(r.status, 'BLOCKED');
 });
 
-test('registry path as regular file, squad as file, dangling symlink all block', async () => {
-  const { dir, commonDir, registryPath } = setupRepo();
-  mkdirSync(join(commonDir, 'squad'), { recursive: true });
+test('registry path as regular file, .squad as file, dangling symlink all block', async () => {
+  const { dir, registryPath } = setupRepo();
+  mkdirSync(join(dir, '.squad'), { recursive: true });
   writeFileSync(registryPath, 'not a dir');
   let r = await readRegistry({ repositoryPath: dir });
   assert.equal(r.status, 'BLOCKED');
@@ -254,14 +258,14 @@ test('registry path as regular file, squad as file, dangling symlink all block',
   assert.equal(l.status, 'BLOCKED');
   rmSync(registryPath);
 
-  rmSync(join(commonDir, 'squad'), { recursive: true });
-  writeFileSync(join(commonDir, 'squad'), 'not a dir');
+  rmSync(join(dir, '.squad'), { recursive: true });
+  writeFileSync(join(dir, '.squad'), 'not a dir');
   r = await readRegistry({ repositoryPath: dir });
   assert.equal(r.status, 'BLOCKED');
-  rmSync(join(commonDir, 'squad'));
+  rmSync(join(dir, '.squad'));
 
-  mkdirSync(join(commonDir, 'squad'), { recursive: true });
-  symlinkSync(join(commonDir, 'no-such-target'), registryPath);
+  mkdirSync(join(dir, '.squad'), { recursive: true });
+  symlinkSync(join(dir, 'no-such-target'), registryPath);
   r = await readRegistry({ repositoryPath: dir });
   assert.equal(r.status, 'BLOCKED');
 });
@@ -304,14 +308,13 @@ test('callback exceptions propagate honestly and the lock is released', async ()
 });
 
 test('symlinked registry directories and record files are refused', async () => {
-  const { dir, commonDir } = setupRepo();
-  const squadDir = join(commonDir, 'squad');
-  mkdirSync(squadDir, { recursive: true });
+  const { dir } = setupRepo();
+  mkdirSync(join(dir, '.squad'), { recursive: true });
   const realElsewhere = realpathSync(mkdtempSync(join(tmpdir(), 'xq-reg-else-')));
-  symlinkSync(realElsewhere, join(squadDir, 'run'));
+  symlinkSync(realElsewhere, join(dir, '.squad', 'run'));
   const r = await readRegistry({ repositoryPath: dir });
   assert.equal(r.status, 'BLOCKED');
-  rmSync(join(squadDir, 'run'));
+  rmSync(join(dir, '.squad', 'run'));
 
   const { dir: dir2, registryPath: rp2 } = setupRepo();
   mkdirSync(rp2, { recursive: true });
@@ -413,4 +416,25 @@ test('readOwnedClaim refuses a schema-valid foreign main-checkout binding', asyn
   assert.equal(result.status, 'BLOCKED');
   assert.equal(result.code, 'RECOVERY_REQUIRED');
   assert.deepEqual(readFileSync(join(registryPath, 'demo.json')), before);
+});
+
+test('legacy <git-common-dir>/squad/run migrates into .squad/run once', async () => {
+  const { dir, commonDir, registryPath } = setupRepo();
+  const legacy = join(commonDir, 'squad', 'run');
+  mkdirSync(legacy, { recursive: true });
+  const rec = makeRecord(dir);
+  writeFileSync(join(legacy, 'demo.json'), JSON.stringify(rec));
+  assert.ok(!existsSync(registryPath));
+
+  const first = await readRegistry({ repositoryPath: dir });
+  assert.equal(first.status, 'OK');
+  assert.equal(first.registryPath, registryPath);
+  assert.equal(first.records.length, 1);
+  assert.equal(first.records[0].deliveryId, 'demo');
+  assert.ok(existsSync(join(registryPath, 'demo.json')));
+  assert.ok(existsSync(join(legacy, 'demo.json')), 'legacy left in place');
+
+  const second = await readRegistry({ repositoryPath: dir });
+  assert.equal(second.status, 'OK');
+  assert.equal(second.records.length, 1);
 });

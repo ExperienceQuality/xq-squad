@@ -1,16 +1,17 @@
-// Delivery claim registry: one registry per physical repository, resolved
-// through the Git common directory so the main checkout and all linked
-// worktrees share <git-common-dir>/squad/run/. Coordination is a short-lived
-// atomic `mkdir` mutex — never time-stolen, no automatic stale reclaim.
-// Malformed, corrupt, unknown-version, or foreign registry content always
-// fails closed as BLOCKED.
+// Delivery claim registry: one registry per physical repository, stored under
+// <main-worktree>/.squad/run/ so the main checkout and all linked worktrees
+// share claims without writing into `.git` (Codex workspace-write keeps `.git`
+// read-only by default). Legacy <git-common-dir>/squad/run/ is migrated once
+// when present. Coordination is a short-lived atomic `mkdir` mutex — never
+// time-stolen, no automatic stale reclaim. Malformed, corrupt,
+// unknown-version, or foreign registry content always fails closed as BLOCKED.
 
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { normalizeScope } from './delivery-scope.mjs';
 import { mainWorktreeRoot } from './delivery-worktree.mjs';
 
@@ -85,6 +86,44 @@ async function gitOut(repositoryPath, args) {
   return stdout.trim();
 }
 
+function listPlainRecordNames(dir) {
+  try {
+    return readdirSync(dir).filter((name) => RECORD_FILE_PATTERN.test(name));
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  }
+}
+
+// One-time copy from pre-Codex <git-common-dir>/squad/run into
+// <main>/.squad/run when the new location is empty. Never deletes the legacy
+// tree (operator may remove it). If both locations already have records, leave
+// them alone — new path wins.
+async function migrateLegacyRegistry(legacyPath, registryPath) {
+  let legacyNames;
+  try {
+    legacyNames = listPlainRecordNames(legacyPath);
+  } catch {
+    throw new Blocked('RECOVERY_REQUIRED');
+  }
+  if (legacyNames.length === 0) return;
+
+  assertControlDir(path.dirname(registryPath));
+  assertControlDir(registryPath);
+  let existing;
+  try {
+    existing = listPlainRecordNames(registryPath);
+  } catch {
+    throw new Blocked('RECOVERY_REQUIRED');
+  }
+  if (existing.length > 0) return;
+
+  await fs.mkdir(registryPath, { recursive: true });
+  for (const name of legacyNames) {
+    await fs.copyFile(path.join(legacyPath, name), path.join(registryPath, name));
+  }
+}
+
 async function resolveRepository(repositoryPath) {
   if (typeof repositoryPath !== 'string' || !path.isAbsolute(repositoryPath)) {
     throw new Blocked('INVALID_INPUT');
@@ -103,7 +142,19 @@ async function resolveRepository(repositoryPath) {
   }
   const commonDir = await fs.realpath(commonDirOut);
   const repositoryRoot = await fs.realpath(rootOut);
-  return { repositoryRoot, commonDir, registryPath: path.join(commonDir, 'squad', 'run') };
+  let mainRoot;
+  try {
+    mainRoot = await mainWorktreeRoot(repositoryPath);
+  } catch {
+    mainRoot = null;
+  }
+  if (!mainRoot) mainRoot = repositoryRoot;
+  const registryPath = path.join(mainRoot, '.squad', 'run');
+  const legacyPath = path.join(commonDir, 'squad', 'run');
+  if (legacyPath !== registryPath) {
+    await migrateLegacyRegistry(legacyPath, registryPath);
+  }
+  return { repositoryRoot, commonDir, mainRoot, registryPath };
 }
 
 // Registry control paths must be plain directories (or absent). lstat is
@@ -332,7 +383,7 @@ async function readRawRecords(registryPath, expectedOwner = null) {
 export async function readRegistry({ repositoryPath } = {}) {
   try {
     const { repositoryRoot, commonDir, registryPath } = await resolveRepository(repositoryPath);
-    assertControlDir(path.join(commonDir, 'squad'));
+    assertControlDir(path.dirname(registryPath)); // .squad
     assertControlDir(registryPath);
     const records = await readRawRecords(registryPath);
     return ok({
@@ -370,7 +421,7 @@ export async function readOwnedClaim({ repositoryPath, deliveryId, ownerToken, g
       return error('INVALID_INPUT', 'invalid ownership context');
     }
     const { repositoryRoot, commonDir, registryPath } = await resolveRepository(repositoryPath);
-    assertControlDir(path.join(commonDir, 'squad'));
+    assertControlDir(path.dirname(registryPath));
     assertControlDir(registryPath);
     const records = await readRawRecords(registryPath);
     const rec = records.find((r) => r.deliveryId === deliveryId);
@@ -473,7 +524,7 @@ export async function withRegistryLock({ repositoryPath, approval } = {}, operat
     return ok();
   };
   try {
-    assertControlDir(path.join(commonDir, 'squad'));
+    assertControlDir(path.dirname(registryPath));
     assertControlDir(registryPath);
     await fs.mkdir(registryPath, { recursive: true });
     try {

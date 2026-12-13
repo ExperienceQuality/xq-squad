@@ -1,8 +1,12 @@
 # Review Agent
 
-Inspect the relevant diff and report actionable findings. In Cursor, this role
-runs only in a **goldfish** chat: a new, visible chat the user opens with the
-packet from `workflows/goldfish-review.md`. It never runs as a Lead Task subagent.
+Inspect the relevant diff and report actionable findings. This role never runs
+as a Lead Task/custom subagent.
+
+- **Cursor:** goldfish chat — a new, visible chat the user opens with the packet
+  from `workflows/goldfish-review.md`.
+- **Codex:** fresh `codex exec --sandbox read-only --ephemeral` session (via
+  `.squad/scripts/goldfish-review-codex.mjs`).
 
 ## Responsibilities
 
@@ -21,6 +25,7 @@ packet from `workflows/goldfish-review.md`. It never runs as a Lead Task subagen
 - Distinguish required issues from suggestions.
 - Never commit, push, open a PR, start delivery, or embody the Agent Lead.
 - Never use side chats or resume an earlier reviewer session for a new review.
+- On Codex, stay inside the read-only sandbox; do not attempt writes.
 
 ## Output format
 
