@@ -40,8 +40,9 @@ Use this skill when the user asks you to build, fix, review, or change something
 
 6. **Review**
    - Follow `.squad/workflows/goldfish-review.md`.
-   - Stop with `BLOCKED` at review until the user pastes back goldfish results from a new chat.
-   - Never Task-subagent the reviewer or review in this session.
+   - Stop with `BLOCKED` at review until a fresh goldfish verdict returns.
+   - Cursor: user pastes packet into a new chat. Codex: `node .squad/scripts/goldfish-review-codex.mjs`.
+   - Never Task/custom-subagent the reviewer or review in this session.
 
 7. **Verification**
    - Run relevant repository checks.

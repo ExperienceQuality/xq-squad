@@ -1,17 +1,18 @@
-// Validates the Cursor adapter (the only supported runtime) in a distribution
-// directory against the documented Cursor formats and the canonical .squad
-// contracts.
+// Validates Cursor and Codex adapters in a distribution directory against the
+// documented runtime formats and the canonical .squad contracts.
 // Usage: node scripts/validate-cursor-adapter.mjs <distribution-dir>
 import { readFileSync, existsSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const RUNTIMES = new Set(['cursor']);
-const COMPONENT_PATH_KEYS = ['path', 'cursor_profile', 'cursor_path'];
+export const RUNTIMES = new Set(['cursor', 'codex']);
+const COMPONENT_PATH_KEYS = ['path', 'cursor_profile', 'cursor_path', 'codex_profile'];
 export const CURSOR_SUBAGENT_ROLES = ['analyst', 'implementer', 'tester', 'memory-maintainer'];
+export const CODEX_AGENT_ROLES = [...CURSOR_SUBAGENT_ROLES];
 export const CANONICAL_AGENT_ROLES = [...CURSOR_SUBAGENT_ROLES, 'reviewer'];
 /** @deprecated Use CURSOR_SUBAGENT_ROLES or CANONICAL_AGENT_ROLES */
 export const ROLES = CURSOR_SUBAGENT_ROLES;
+const REQUIRED_SKILLS = ['squad-delivery', 'goldfish-review', 'train-me', 'caveman', 'fetch-openapi-spec'];
 // Hook events from https://cursor.com/docs/agent/hooks
 export const HOOK_EVENTS = new Set([
   'sessionStart', 'sessionEnd', 'preToolUse', 'postToolUse', 'postToolUseFailure',
@@ -66,15 +67,74 @@ export function validateAdapters(dist) {
     if ('readonly' in fm.data && !['true', 'false'].includes(fm.data.readonly)) err(`${rel}: readonly must be boolean`);
   }
 
-  for (const dir of ls('.cursor/skills')) {
-    const rel = `.cursor/skills/${dir}/SKILL.md`;
-    if (!statSync(path.join(dist, '.cursor/skills', dir)).isDirectory() || !has(rel)) { err(`${rel} missing`); continue; }
-    const fm = parseFrontmatter(read(rel));
-    if (!fm) { err(`${rel}: missing frontmatter`); continue; }
-    if (fm.data.name !== dir) err(`${rel}: name must match folder ${dir}`);
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(dir)) err(`${rel}: name must be lowercase-hyphenated`);
-    if (!fm.data.description) err(`${rel}: missing description`);
+  const validateSkillTree = (root) => {
+    for (const name of REQUIRED_SKILLS) {
+      const rel = `${root}/${name}/SKILL.md`;
+      if (!has(rel)) { err(`${rel} missing`); continue; }
+      const fm = parseFrontmatter(read(rel));
+      if (!fm) { err(`${rel}: missing frontmatter`); continue; }
+      if (fm.data.name !== name) err(`${rel}: name must match folder ${name}`);
+      if (!fm.data.description) err(`${rel}: missing description`);
+      if (/\.cursor\/skills\//.test(fm.body)) err(`${rel}: must not hardcode .cursor/skills/ paths`);
+    }
+    for (const dir of ls(root)) {
+      const rel = `${root}/${dir}/SKILL.md`;
+      if (!statSync(path.join(dist, root, dir)).isDirectory() || !has(rel)) { err(`${rel} missing`); continue; }
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(dir)) err(`${rel}: name must be lowercase-hyphenated`);
+      const fm = parseFrontmatter(read(rel));
+      if (!fm) continue;
+      if (fm.data.name !== dir) err(`${rel}: name must match folder ${dir}`);
+    }
+  };
+  validateSkillTree('.cursor/skills');
+  validateSkillTree('.agents/skills');
+
+  for (const role of CODEX_AGENT_ROLES) {
+    const canonical = `.squad/agents/${role}.md`;
+    const rel = `.codex/agents/${role}.toml`;
+    if (!has(rel)) { err(`${rel} missing (codex adapter)`); continue; }
+    const text = read(rel);
+    if (!new RegExp(`^name\\s*=\\s*"${role}"`, 'm').test(text)) err(`${rel}: name must be "${role}"`);
+    if (!/^description\s*=\s*"/m.test(text)) err(`${rel}: missing description`);
+    if (!/^developer_instructions\s*=\s*"""/m.test(text)) err(`${rel}: missing developer_instructions`);
+    if (!text.includes(canonical)) err(`${rel}: must reference ${canonical}`);
   }
+
+  if (!has('.codex/rules/git-guard.rules')) err('.codex/rules/git-guard.rules missing');
+  else {
+    const rules = read('.codex/rules/git-guard.rules');
+    for (const needle of ['git", "commit"', 'git", "push"', 'gh", "pr", "create"', 'gh", "release", "create"']) {
+      if (!rules.includes(`pattern = ["${needle}`)) err(`.codex/rules/git-guard.rules: missing prefix_rule for ${needle}`);
+    }
+    if (!/decision\s*=\s*"prompt"/.test(rules)) err('.codex/rules/git-guard.rules: expected decision = "prompt"');
+  }
+
+  if (!has('.codex/hooks.json')) err('.codex/hooks.json missing');
+  else {
+    let cfg;
+    try { cfg = JSON.parse(read('.codex/hooks.json')); } catch (e) { err(`.codex/hooks.json: ${e.message}`); }
+    if (cfg) {
+      if (!cfg.hooks?.PreToolUse) err('.codex/hooks.json: PreToolUse missing');
+      if (!cfg.hooks?.Stop) err('.codex/hooks.json: Stop missing');
+      const cmds = [];
+      for (const group of Object.values(cfg.hooks || {})) {
+        for (const entry of group || []) {
+          for (const h of entry.hooks || []) {
+            if (h.command) cmds.push(h.command);
+          }
+        }
+      }
+      for (const need of [
+        'node .codex/hooks/xq-squad-scope-guard.mjs',
+        'node .codex/hooks/xq-squad-verify-reminder.mjs',
+      ]) {
+        if (!cmds.includes(need)) err(`.codex/hooks.json: missing command ${need}`);
+        else if (!has(need.replace(/^node /, ''))) err(`.codex/hooks.json: ${need.replace(/^node /, '')} missing`);
+      }
+    }
+  }
+
+  if (!has('.squad/scripts/scope-guard-core.mjs')) err('.squad/scripts/scope-guard-core.mjs missing');
 
   if (has('.devin')) err('.devin/ must not be shipped: the Devin adapter was retired (D1)');
 
@@ -102,22 +162,22 @@ export function validateAdapters(dist) {
   for (const [kind, group] of Object.entries(squad.components || {})) {
     for (const [name, c] of Object.entries(group)) {
       for (const key of Object.keys(c)) {
-        if (/^devin/.test(key)) err(`squad.json ${kind}.${name}.${key}: Devin keys are not supported (Cursor only)`);
+        if (/^devin/.test(key)) err(`squad.json ${kind}.${name}.${key}: Devin keys are not supported`);
       }
       for (const key of COMPONENT_PATH_KEYS) {
         if (!c[key]) continue;
-        if (/(^|\/)\.devin\//.test(c[key])) err(`squad.json ${kind}.${name}.${key}: ${c[key]} points into .devin/ (Cursor only)`);
+        if (/(^|\/)\.devin\//.test(c[key])) err(`squad.json ${kind}.${name}.${key}: ${c[key]} points into .devin/`);
         else if (!existsSync(path.join(dist, '.squad', c[key]))) err(`squad.json ${kind}.${name}.${key}: ${c[key]} missing`);
       }
     }
   }
   for (const [rt, r] of Object.entries(squad.runtimes || {})) {
-    if (!RUNTIMES.has(rt)) { err(`squad.json runtimes.${rt}: unsupported runtime (Cursor only)`); continue; }
+    if (!RUNTIMES.has(rt)) { err(`squad.json runtimes.${rt}: unsupported runtime (supported: cursor, codex)`); continue; }
     if (!existsSync(path.join(dist, '.squad', r.adapter_root))) err(`squad.json runtimes.${rt}: ${r.adapter_root} missing`);
   }
   for (const group of ['upstream_managed', 'merge_managed', 'consumer_owned']) {
     for (const glob of squad.ownership?.[group] || []) {
-      if (glob.startsWith('.devin/')) err(`squad.json ownership.${group}: ${glob} (Cursor only)`);
+      if (glob.startsWith('.devin/')) err(`squad.json ownership.${group}: ${glob} (Devin retired)`);
     }
   }
   return errors;

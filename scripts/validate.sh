@@ -22,12 +22,15 @@ for m in delivery-scope delivery-registry delivery-worktree delivery-session del
   [[ -f "$DIST_DIR/.squad/scripts/$m.mjs" ]] || error "concurrent-delivery helper missing: .squad/scripts/$m.mjs"
 done
 [[ -f "$DIST_DIR/.cursor/skills/squad-delivery/SKILL.md" ]] || error "delivery skill missing"
+[[ -f "$DIST_DIR/.agents/skills/squad-delivery/SKILL.md" ]] || error "shared agents delivery skill missing"
+[[ -f "$DIST_DIR/.codex/agents/analyst.toml" ]] || error "codex analyst adapter missing"
 [[ -e "$DIST_DIR/.devin" ]] && error "distribution/.devin must not exist: the Devin adapter was retired (D1)"
 [[ -f "$DIST_DIR/.squad/retired.json" ]] || error ".squad/retired.json missing"
 [[ -f "$DIST_DIR/.squad/agents/lead.md" ]] || error "Lead contract missing"
 
-# Cursor adapter (the only supported runtime) against documented formats and canonical contracts
-node "${REPO_ROOT}/scripts/validate-cursor-adapter.mjs" "$DIST_DIR" || error "runtime adapter validation failed"
+# Runtime adapters against documented formats and canonical contracts
+node "${REPO_ROOT}/scripts/validate-cursor-adapter.mjs" "$DIST_DIR" || error "Cursor/Codex adapter validation failed"
+node "${REPO_ROOT}/scripts/validate-codex-adapter.mjs" "$DIST_DIR" || error "Codex adapter validation failed"
 
 # AGENTS.md size check (16 KiB budget for always-loaded agent instructions)
 if [[ -f "$DIST_DIR/AGENTS.md" ]]; then

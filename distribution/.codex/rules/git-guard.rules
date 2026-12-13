@@ -1,0 +1,60 @@
+# XQ Squad git-guard: prompt before commits, pushes, PRs, and releases.
+# Codex prefix_rule matches an exact argv prefix (stricter than Cursor's
+# beforeShellExecution regex). Commands like `git -C <dir> push` do not match
+# these patterns; approve those via the normal Codex command prompt.
+
+prefix_rule(
+    pattern = ["git", "commit"],
+    decision = "prompt",
+    justification = "XQ Squad: commits require explicit user authorization.",
+    match = [
+        "git commit -m x",
+        "git commit -am y",
+    ],
+    not_match = [
+        "git status",
+        "git -C repo commit -m x",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "XQ Squad: pushes require explicit user authorization.",
+    match = [
+        "git push origin main",
+        "git push --force-with-lease",
+    ],
+    not_match = [
+        "git status",
+        "git -C repo push origin main",
+    ],
+)
+
+prefix_rule(
+    pattern = ["gh", "pr", "create"],
+    decision = "prompt",
+    justification = "XQ Squad: opening a PR requires explicit user authorization.",
+    match = [
+        "gh pr create --fill",
+        "gh pr create --title t --body b",
+    ],
+    not_match = [
+        "gh pr view 1",
+        "gh pr list",
+    ],
+)
+
+prefix_rule(
+    pattern = ["gh", "release", "create"],
+    decision = "prompt",
+    justification = "XQ Squad: creating a release requires explicit user authorization.",
+    match = [
+        "gh release create v1.0.0",
+        "gh release create v1.0.0 --notes x",
+    ],
+    not_match = [
+        "gh release list",
+        "gh release view v1.0.0",
+    ],
+)

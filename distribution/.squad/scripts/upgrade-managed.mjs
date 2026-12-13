@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { join, dirname, relative, sep } from 'node:path';
 import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { normalizeRuntime, pathAllowedForRuntime } from './runtime-select.mjs';
 
 async function hashFile(path) {
   const hash = createHash('sha256');
@@ -51,7 +52,7 @@ function atomicWrite(filePath, content) {
 
 // Merge-managed files have dedicated merge logic and are skipped by the
 // generic hash-based upgrade.
-const MERGE_MANAGED = new Set(['AGENTS.md', '.cursor/hooks.json']);
+const MERGE_MANAGED = new Set(['AGENTS.md', '.cursor/hooks.json', '.codex/hooks.json']);
 const UPSTREAM_SUFFIX = '.squad-upstream';
 const RETIRED_POLICIES = new Set(['remove', 'keep']);
 
@@ -184,10 +185,11 @@ export async function settleRetiredFiles(targetDir, { retired = 'remove' } = {})
   return { applied: [], conflicts: [], notices, ownership: state.ownership };
 }
 
-export async function upgradeManaged(targetDir, newDir, version, { retired = 'keep' } = {}) {
+export async function upgradeManaged(targetDir, newDir, version, { retired = 'keep', runtime } = {}) {
   if (!RETIRED_POLICIES.has(retired)) throw new Error(`unknown retired policy: ${retired}`);
   const statePath = join(targetDir, '.squad', 'install-state.json');
   const state = JSON.parse(await readFile(statePath, 'utf8'));
+  const selectedRuntime = normalizeRuntime(runtime ?? state.runtime ?? 'cursor');
   const versionNumber = version.startsWith('v') ? version.slice(1) : version;
   const newSquad = await readJsonOrNull(join(newDir, '.squad', 'squad.json'));
   const manifest = await readJsonOrNull(join(newDir, '.squad', 'retired.json'));
@@ -198,8 +200,12 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
   const retiredSet = new Set();
   const retiredFiles = {};
 
-  const newFiles = await listFiles(newDir);
-  const managedFiles = Object.keys(state.managed_files).filter(p => !MERGE_MANAGED.has(p));
+  const newFiles = (await listFiles(newDir)).filter((abs) =>
+    pathAllowedForRuntime(relative(newDir, abs).split(sep).join('/'), selectedRuntime),
+  );
+  // Still walk every previously managed path so retired adapters (e.g. .devin/)
+  // settle even when outside the selected runtime.
+  const managedFiles = Object.keys(state.managed_files).filter((p) => !MERGE_MANAGED.has(p));
   const appliedSet = new Set();
   const managedSet = new Set(managedFiles);
 
@@ -214,6 +220,11 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
       const res = await settleRetired(targetDir, rel, oldHash, lookupRetired(manifest, rel), retired, versionNumber, isConsumerOwned);
       if (res.notice) notices.push(res.notice);
       if (res.keep) retiredFiles[rel] = res.keep;
+      continue;
+    }
+
+    if (!pathAllowedForRuntime(rel, selectedRuntime)) {
+      // Still shipped upstream but not selected for this runtime; leave as-is.
       continue;
     }
 
@@ -285,14 +296,26 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
   if (agentsResult.conflicts.length) conflicts.push(...agentsResult.conflicts);
   if (agentsResult.applied) applied.push('AGENTS.md');
 
-  const hooksResult = await mergeHooks(targetDir, newDir);
+  const hooksResult =
+    selectedRuntime === 'codex' ? { applied: false, conflicts: [] } : await mergeHooks(targetDir, newDir);
   conflicts.push(...hooksResult.conflicts);
   if (hooksResult.applied) applied.push('.cursor/hooks.json');
+
+  const codexHooksResult =
+    selectedRuntime === 'cursor' ? { applied: false, conflicts: [] } : await mergeCodexHooksFile(targetDir, newDir);
+  conflicts.push(...codexHooksResult.conflicts);
+  if (codexHooksResult.applied) applied.push('.codex/hooks.json');
 
   // Update state
   const updatedManaged = {};
   for (const rel of Object.keys(state.managed_files)) {
     if (retiredSet.has(rel)) continue;
+    if (!pathAllowedForRuntime(rel, selectedRuntime) && !MERGE_MANAGED.has(rel)) {
+      // Keep prior managed hashes for adapters not in the selected runtime.
+      const consumerPath = join(targetDir, rel);
+      if (await exists(consumerPath)) updatedManaged[rel] = state.managed_files[rel];
+      continue;
+    }
     const consumerPath = join(targetDir, rel);
     if (!(await exists(consumerPath))) continue;
     // Only files actually written by this upgrade (and merge-managed files)
@@ -304,6 +327,9 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
   if (hooksResult.applied) {
     updatedManaged['.cursor/hooks.json'] = await hashFile(join(targetDir, '.cursor', 'hooks.json'));
   }
+  if (codexHooksResult.applied) {
+    updatedManaged['.codex/hooks.json'] = await hashFile(join(targetDir, '.codex', 'hooks.json'));
+  }
   for (const rel of adopted) {
     updatedManaged[rel] = await hashFile(join(targetDir, rel));
   }
@@ -312,6 +338,7 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
     ...state,
     version: versionNumber,
     release_tag: version,
+    runtime: selectedRuntime,
     managed_files: updatedManaged,
     retired_files: retiredFiles,
     ownership: newSquad?.ownership ?? state.ownership,
@@ -339,6 +366,25 @@ async function mergeHooks(targetDir, newDir) {
   const res = await mergeCursorHooks(existingPath, newPath, existingPath);
   if (res.status === 'conflict') {
     return { applied: false, conflicts: [{ file: '.cursor/hooks.json', reason: `${res.reason}; upstream version written to .cursor/hooks.json${UPSTREAM_SUFFIX}` }] };
+  }
+  return { applied: true, conflicts: [] };
+}
+
+async function mergeCodexHooksFile(targetDir, newDir) {
+  const newPath = join(newDir, '.codex', 'hooks.json');
+  if (!(await exists(newPath))) return { applied: false, conflicts: [] };
+  const existingPath = join(targetDir, '.codex', 'hooks.json');
+  await mkdir(dirname(existingPath), { recursive: true });
+  const { mergeCodexHooks } = await import('./merge-codex-hooks.mjs');
+  const res = await mergeCodexHooks(existingPath, newPath, existingPath);
+  if (res.status === 'conflict') {
+    return {
+      applied: false,
+      conflicts: [{
+        file: '.codex/hooks.json',
+        reason: `${res.reason}; upstream version written to .codex/hooks.json${UPSTREAM_SUFFIX}`,
+      }],
+    };
   }
   return { applied: true, conflicts: [] };
 }
@@ -388,15 +434,17 @@ export function formatRetiredNotice(notices, ownership) {
 }
 
 export function parseArgs(argv) {
-  const opts = { retired: 'keep', listRetired: false, retiredOnly: false, positional: [] };
+  const opts = { retired: 'keep', listRetired: false, retiredOnly: false, runtime: undefined, positional: [] };
   for (const arg of argv) {
     if (arg.startsWith('--retired=')) opts.retired = arg.slice('--retired='.length);
+    else if (arg.startsWith('--runtime=')) opts.runtime = arg.slice('--runtime='.length);
     else if (arg === '--list-retired') opts.listRetired = true;
     else if (arg === '--retired-only') opts.retiredOnly = true;
     else if (arg.startsWith('--')) throw new Error(`unknown option: ${arg}`);
     else opts.positional.push(arg);
   }
   if (!RETIRED_POLICIES.has(opts.retired)) throw new Error(`--retired must be remove or keep, got ${opts.retired}`);
+  if (opts.runtime !== undefined) normalizeRuntime(opts.runtime);
   return opts;
 }
 

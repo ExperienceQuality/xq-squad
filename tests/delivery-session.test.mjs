@@ -63,7 +63,7 @@ function setupConsumer({ helpers = true } = {}) {
     dir,
     commonDir,
     baseCommit: git(['rev-parse', 'HEAD'], dir),
-    registryPath: join(commonDir, 'squad', 'run'),
+    registryPath: join(dir, '.squad', 'run'),
   };
 }
 
@@ -200,8 +200,10 @@ test('acquire provisions an isolated worktree and leaves main untouched', async 
   assert.equal(readFileSync(join(dir, 'dirty-note.txt'), 'utf8'), 'user-untracked');
   const exclude = readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8');
   assert.ok(exclude.split('\n').includes('/.squad/worktrees/'));
+  assert.ok(exclude.split('\n').includes('/.squad/run/'));
   // Worktree subtree is ignored inside main.
   assert.ok(!git(['status', '--porcelain'], dir).includes('worktrees'));
+  assert.ok(!git(['status', '--porcelain'], dir).includes('.squad/run'));
 
   const read = await readRegistry({ repositoryPath: dir });
   assert.equal(read.records.length, 1);
@@ -217,6 +219,7 @@ test('acquire appends anchored exclude line preserving existing content', async 
   const exclude = readFileSync(join(commonDir, 'info', 'exclude'), 'utf8');
   assert.ok(exclude.startsWith('custom-rule'));
   assert.ok(exclude.split('\n').includes('/.squad/worktrees/'));
+  assert.ok(exclude.split('\n').includes('/.squad/run/'));
 });
 
 test('exclude append preserves CRLF content byte-for-byte', async () => {
@@ -228,12 +231,13 @@ test('exclude append preserves CRLF content byte-for-byte', async () => {
   assert.equal(r.status, 'OK');
   const exclude = readFileSync(join(commonDir, 'info', 'exclude'), 'utf8');
   assert.ok(exclude.startsWith(original));
-  assert.ok(exclude.endsWith('/.squad/worktrees/\n'));
+  assert.ok(exclude.endsWith('/.squad/run/\n'));
+  assert.ok(exclude.includes('/.squad/worktrees/\n'));
 
-  // A preexisting anchored line (any line ending) is not duplicated.
+  // Preexisting anchored lines (any line ending) are not duplicated.
   const { dir: dir2, commonDir: commonDir2 } = setupConsumer();
   mkdirSync(join(commonDir2, 'info'), { recursive: true });
-  const withLine = 'x\n/.squad/worktrees/\r\n';
+  const withLine = 'x\n/.squad/worktrees/\r\n/.squad/run/\r\n';
   writeFileSync(join(commonDir2, 'info', 'exclude'), withLine);
   const r2 = await runSessionCommand('acquire', acquireReq(dir2));
   assert.equal(r2.status, 'OK');

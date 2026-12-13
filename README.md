@@ -1,29 +1,32 @@
 # XQ Squad
 
-Install a versioned agent squad into a GitHub repository so the Cursor Agent runs your software tasks through one repeatable, verified delivery process.
+Install a versioned agent squad into a GitHub repository so Cursor or Codex
+(CLI, desktop app, IDE extension) runs your software tasks through one
+repeatable, verified delivery process.
 
-Current release: **v3.0.0** — see [CHANGELOG.md](CHANGELOG.md) and
+Current release: **v3.1.0** — see [CHANGELOG.md](CHANGELOG.md) and
 [GitHub Releases](https://github.com/ExperienceQuality/xq-squad/releases).
 Prior 2.1.0 fleet rollout: [issue #28](https://github.com/ExperienceQuality/xq-squad/issues/28) (plan document in repo `docs/`).
+Codex support: [epic #45](https://github.com/ExperienceQuality/xq-squad/issues/45).
 
 ## What it is and who it's for
 
 XQ Squad is an installable bundle of Markdown contracts, runtime adapters,
 JSON schemas, and Node.js helper scripts. Installing it into a repository
-makes the main agent session (the Cursor Agent) an
-**Agent Lead** that runs an 8-step delivery process and delegates to
-specialist roles.
+makes the main agent session an **Agent Lead** that runs an 8-step delivery
+process and delegates to specialist roles.
 
-- For teams that use Cursor on a repository and want every task
+- For teams that use Cursor and/or Codex on a repository and want every task
   delivered the same way: acceptance criteria, observed checks, review, and a
   memory update.
-- `.squad/` is the canonical, runtime-independent core. `.cursor/` is a
-  thin adapter over it (see
+- `.squad/` is the canonical, runtime-independent core. `.cursor/` and
+  `.codex/` are thin adapters over it (see
   [`docs/architecture.md`](docs/architecture.md)).
 - Project memory lives in the repository itself: `.squad/MEMORY.md` plus NDJSON
   records under `.squad/memory/`, validated by a JSON schema.
-- No hosted service, server, database, GitHub App, or custom runtime. The
-  interface is Cursor Agent chat.
+- No hosted service, server, database, or GitHub App. The interface is the
+  agent session of the runtime you install for (`--runtime cursor|codex|both`,
+  default `cursor`).
 - Versioned GitHub Releases ship the installer, the updater, an archive, and
   a SHA-256 checksum.
 
@@ -31,7 +34,7 @@ specialist roles.
 
 ```mermaid
 flowchart TD
-    U[User prompt in Cursor Agent] --> L[Agent Lead<br/>main session]
+    U[User prompt in agent session] --> L[Agent Lead<br/>main session]
     A[AGENTS.md<br/>always-on contract] --> L
     L --> SK[squad-delivery skill]
     SK --> WF[delivery workflow<br/>8 stages]
@@ -66,23 +69,25 @@ stateDiagram-v2
     EXECUTION --> CANCELLED
 ```
 
-In Cursor, the always-on rule `.cursor/rules/xq-squad.mdc` plays the role of
-`AGENTS.md`, and most specialists run as Cursor subagents. **Review** runs as
-goldfish review in a new chat you open (`workflows/goldfish-review.md`).
+Portable Lead contract lives in `AGENTS.md`. Cursor also loads
+`.cursor/rules/xq-squad.mdc`; Codex loads role adapters from
+`.codex/agents/*.toml`. Most specialists run as runtime subagents/custom
+agents. **Review** runs as goldfish review (`workflows/goldfish-review.md`).
 
 ### Roles
 
-| Role | Runs as | Responsibility | Cursor subagent |
+| Role | Runs as | Responsibility | Adapter notes |
 | --- | --- | --- | --- |
 | Agent Lead | The main agent session (never a subagent) | Owns the request from intake to delivery; plans, delegates, integrates, reports | — |
-| `analyst` | Subagent, or the Lead | Repository discovery and impact analysis | `readonly: true` |
-| `implementer` | Subagent, or the Lead | Assigned code changes following repository conventions | `readonly: false` |
-| `tester` | Subagent, or the Lead | Runs the relevant checks and tests | `readonly: false` |
-| `reviewer` | New chat you open (goldfish) | Reviews changes from a four-field packet only | `goldfish-review` skill |
-| `memory-maintainer` | Subagent, or the Lead | Reconciles durable memory; reports `UPDATED`, `UNCHANGED`, or `BLOCKED` | `readonly: false` |
+| `analyst` | Subagent/custom agent, or the Lead | Repository discovery and impact analysis | Cursor `readonly: true`; Codex instruction-level read-only (inherits parent sandbox) |
+| `implementer` | Subagent/custom agent, or the Lead | Assigned code changes following repository conventions | `.cursor/agents/` / `.codex/agents/` |
+| `tester` | Subagent/custom agent, or the Lead | Runs the relevant checks and tests | `.cursor/agents/` / `.codex/agents/` |
+| `reviewer` | Goldfish review session | Reviews changes from a four-field packet only | `goldfish-review` skill (Codex automation in #42) |
+| `memory-maintainer` | Subagent/custom agent, or the Lead | Reconciles durable memory; reports `UPDATED`, `UNCHANGED`, or `BLOCKED` | `.cursor/agents/` / `.codex/agents/` |
 
-Role contracts live in `.squad/agents/<role>.md`. The Cursor subagents
-(`.cursor/agents/<role>.md`) point to them except `reviewer` (retired subagent in 3.0.0). If custom subagents are unavailable, the Lead performs each role sequentially **except review**.
+Role contracts live in `.squad/agents/<role>.md`. Runtime adapters point to
+them except `reviewer` (retired Cursor subagent in 3.0.0). If custom agents
+are unavailable, the Lead performs each role sequentially **except review**.
 
 ### Authority rule
 
@@ -95,6 +100,35 @@ it reports `BLOCKED` and does not push or open a PR.
 In Cursor, the `xq-squad-git-guard` hook also asks you to approve each
 `git commit`, `git push`, `gh pr create`, and `gh release create`.
 
+In Codex, `.codex/rules/git-guard.rules` prompts for the same command prefixes,
+and `.codex/hooks.json` runs scope-guard + verify-reminder. Codex loads project
+hooks only after you **trust the project** and **review each hook hash**; until
+then those guardrails do not fire (fail-open). Codex `prefix_rule` matches exact
+argv prefixes, so forms like `git -C <dir> push` are not covered by the shipped
+rules and still go through Codex's normal command prompt.
+
+### Codex sandbox notes (concurrent delivery and git)
+
+Codex `workspace-write` keeps `<writable_root>/.git` (and resolved `gitdir`),
+`.codex`, and `.agents` read-only by default. Squad concurrent-delivery **claims**
+live under `<main-checkout>/.squad/run/` so claim locking works without writing
+`.git`. Git operations that mutate metadata (`git worktree add`, `git commit`,
+updating `.git/info/exclude`) still need a writable `.git`.
+
+Documented contract for Codex consumers who need those operations: add an
+**explicit** writable-root entry for the repository `.git` path itself (this
+suppresses the default read-only carveout — undocumented Codex behavior; review
+hook risk before enabling), for example in project `.codex/config.toml`:
+
+```toml
+[sandbox_workspace_write]
+writable_roots = ["/absolute/path/to/repo/.git"]
+```
+
+Alternatively approve escalated git commands when Codex prompts. Do **not** combine
+Codex CLI `--worktree` with squad concurrent-delivery worktrees in the same
+session — use one worktree manager. Cursor concurrent delivery is unchanged.
+
 ## Requirements
 
 | Activity | Requirements |
@@ -102,35 +136,40 @@ In Cursor, the `xq-squad-git-guard` hook also asks you to approve each
 | Install (`install.sh`) | POSIX `sh`, `git`, `curl`, `tar`, and one SHA-256 tool (`shasum`, `sha256sum`, or `openssl`). The target must be a Git repository without an existing `.squad/` directory. Node.js 22 or newer is optional: without it, POSIX fallbacks handle the `AGENTS.md` merge and install state, but `.cursor/hooks.json` is not written or merged, so the Cursor hooks are **not installed** and their guardrails are unenforced (the installer warns). Install Node 22+ and rerun `update.sh` to add them. |
 | Upgrade (`update.sh`) | Everything install needs, plus Node.js 22 or newer (runs `.squad/scripts/upgrade-managed.mjs` from the new release); `update.sh` refuses to start with an older Node or none. The target must have `.squad/install-state.json`. |
 | Concurrent delivery (opt-in) | Node.js 22 or newer; Git with worktree support (the helpers run `git worktree list --porcelain -z`, which needs Git 2.36 or later); a local filesystem; a base commit that already contains compatible installed `.squad` helpers. |
-| Runtime | The Cursor Agent on the repository. Cursor hooks need Node.js 22 or newer on `PATH`. Without subagents, the Lead runs each role itself. Node.js runs the `.squad/scripts/*.mjs` helpers (memory search/update, `fetch-openapi-spec`). |
+| Runtime | Cursor Agent and/or Codex (CLI, desktop app, IDE extension) on the repository. Cursor hooks need Node.js 22 or newer on `PATH`. Without subagents/custom agents, the Lead runs each role itself. Node.js runs the `.squad/scripts/*.mjs` helpers (memory search/update, `fetch-openapi-spec`). |
 
 ## Install
 
 Pipe the installer straight into `sh` (POSIX-compatible, no download needed):
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.0.0/install.sh | sh -s -- --target . --version v3.0.0
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh | sh -s -- --target . --version v3.1.0
 ```
+
+Optional `--runtime cursor|codex|both` (default `cursor`) selects which adapters
+to install. The choice is stored in `.squad/install-state.json` and preserved by
+`update.sh` unless you pass `--runtime` again. See
+[`docs/codex-compatibility-report.md`](docs/codex-compatibility-report.md).
 
 The installer is self-contained: helper scripts ship inside the release archive.
 If the target repo has uncommitted changes and stdin is not a TTY (e.g. piped or
 CI), the installer refuses to continue — pass `--yes` to proceed non-interactively:
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.0.0/install.sh | sh -s -- --target . --version v3.0.0 --yes
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh | sh -s -- --target . --version v3.1.0 --yes
 ```
 
 Or download and run it yourself:
 
 ```bash
-curl -fL https://github.com/ExperienceQuality/xq-squad/releases/download/v3.0.0/install.sh -o /tmp/squad-install.sh
-sh /tmp/squad-install.sh --target . --version v3.0.0
+curl -fL https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh -o /tmp/squad-install.sh
+sh /tmp/squad-install.sh --target . --version v3.1.0
 ```
 
 Or use a local archive:
 
 ```bash
-bash install.sh --target . --version v3.0.0 --archive squad-v3.0.0.tar.gz --checksum squad-v3.0.0.tar.gz.sha256
+bash install.sh --target . --version v3.1.0 --archive squad-v3.1.0.tar.gz --checksum squad-v3.1.0.tar.gz.sha256
 ```
 
 ### `install.sh` flags
@@ -167,13 +206,13 @@ the squad hooks are not installed).
 Pull a newer release into a consumer repo:
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.0.0/update.sh | sh -s -- --target . --version v3.0.0
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/update.sh | sh -s -- --target . --version v3.1.0
 ```
 
 Or, from a clone of this repo:
 
 ```bash
-bash update.sh --target /path/to/consumer-repo --version v3.0.0
+bash update.sh --target /path/to/consumer-repo --version v3.1.0
 ```
 
 `update.sh` accepts the same flags as `install.sh` except `--dry-run`. It
@@ -240,7 +279,7 @@ Run the normal update command with the 2.0 release. The updater lists the `.devi
 - files you changed are kept and reported, and the update still succeeds;
 - your `.devin/rules/local-*` and `.devin/agents/local-*` files are never touched.
 
-If you kept the files, delete them later with `update.sh --target . --version v3.0.0 --remove-retired`.
+If you kept the files, delete them later with `update.sh --target . --version v3.1.0 --remove-retired`.
 If you still use Devin, stay on 1.x.
 
 ### Rollback
@@ -440,10 +479,12 @@ Files that land in the consumer repository:
 AGENTS.md                         # Managed section with the Agent Lead contract (merged into an existing file)
 .cursor/
   rules/xq-squad.mdc              # Always-on Lead rule for the Cursor Agent
-  agents/                         # Cursor subagents for the same five roles
+  agents/                         # Cursor subagents for specialist roles
   skills/                         # squad-delivery, train-me, caveman, fetch-openapi-spec
   hooks.json                      # Merge-managed project hooks
   hooks/xq-squad-*.mjs            # git guard, scope guard, verify reminder (+ shared I/O helper)
+.codex/
+  agents/                         # Codex role adapters (*.toml → .squad/agents/)
 .squad/
   README.md                       # In-repo guide the Lead reads during discovery
   squad.json                      # Component catalog, runtimes, and ownership classes
@@ -468,12 +509,13 @@ xq-squad/
 ├── distribution/            # Exactly what ships to consumers (see above)
 │   ├── AGENTS.md
 │   ├── .cursor/             # Cursor adapter
+│   ├── .codex/              # Codex adapter
 │   └── .squad/              # Canonical core
 ├── install.sh               # Consumer installer (POSIX sh)
 ├── update.sh                # Consumer upgrader (POSIX sh)
 ├── scripts/                 # validate.sh, validate-squad-config.mjs, validate-cursor-adapter.mjs, package-release.sh
 ├── tests/                   # Node and shell tests, fixtures
-├── docs/                    # Architecture, Cursor integration, compatibility reports, concurrent-delivery spec and notes
+├── docs/                    # Architecture, runtime integration, compatibility reports, concurrent-delivery spec and notes
 ├── tasks/                   # Planning notes
 ├── .github/workflows/       # ci.yml, release.yml
 ├── README.md
@@ -513,7 +555,7 @@ tests protocol behavior only, not real runtime compatibility.
 Package a release locally (writes to `.releases/`):
 
 ```bash
-bash scripts/package-release.sh --version v3.0.0
+bash scripts/package-release.sh --version v3.1.0
 ```
 
 ## Releasing

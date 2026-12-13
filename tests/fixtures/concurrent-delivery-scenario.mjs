@@ -113,7 +113,7 @@ async function main() {
   const commonDir = realpathSync(
     git(['rev-parse', '--path-format=absolute', '--git-common-dir'], dir),
   );
-  const registryPath = join(commonDir, 'squad', 'run');
+  const registryPath = join(dir, '.squad', 'run');
   step(
     'fixture consumer has installed helpers and no registry yet',
     existsSync(join(dir, '.squad/scripts/delivery-session.mjs')) &&

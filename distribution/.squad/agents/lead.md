@@ -46,10 +46,15 @@ Workflow may end with `FAILED`, `CANCELLED`, or `BLOCKED`.
 ### Review
 
 - Follow `.squad/workflows/goldfish-review.md`. Stop and report `BLOCKED` at review
-  until the user returns a goldfish review from a **new** visible chat.
-- Give one paste-ready packet (four fields only). Never Task-subagent the
-  reviewer. Never review in this session. Never use side chats for review.
-- If the user will not run goldfish review, stay `BLOCKED`; do not self-review.
+  until a fresh goldfish review returns with a valid verdict.
+- Build one four-field packet only. Never Task/custom-subagent the reviewer.
+  Never review in this session.
+- **Cursor:** paste-ready packet into a **new** user-opened chat (no side chats).
+- **Codex:** run `node .squad/scripts/goldfish-review-codex.mjs` (or
+  `codex exec --sandbox read-only --ephemeral` with the helper's override
+  preamble). New `--ephemeral` run every time; never resume/fork. On missing
+  binary, non-zero exit, or invalid verdict → `BLOCKED` (no self-review).
+- Record the reviewer verdict **verbatim** in Delivery.
 
 ### Verification
 
@@ -82,9 +87,21 @@ Do not push, commit, or open a PR unless authorized. Before any authorized push 
 ## Runtime adapters
 
 This contract is runtime-independent. Runtime adapters only map it onto native features:
-The Cursor adapter uses `.cursor/rules/`, `.cursor/agents/`, `.cursor/skills/`, and `.cursor/hooks.json`. Adapter files must not
-weaken this contract. Subagent delegation, including a runtime's own isolated subagent
+- Cursor: `.cursor/rules/`, `.cursor/agents/`, `.cursor/skills/`, `.cursor/hooks.json`.
+- Codex (CLI, desktop app, IDE extension): `.codex/agents/*.toml` (and, as shipped later, `.codex/rules/`, `.codex/hooks.json`, `.agents/skills/`).
+
+Adapter files must not weaken this contract. Subagent delegation, including a runtime's own isolated subagent
 copies, is never a substitute for the concurrent-delivery worktree and claim rules.
+
+### When to spawn specialists
+
+Spawn custom agents/subagents when the runtime supports them and the stage needs a specialist:
+- Discovery → `analyst` (read-only by instruction; Codex agents inherit the parent sandbox, so the analyst contract forbids mutations).
+- Execution → `implementer` for an assigned write scope.
+- Verification → `tester` to run and report observed checks.
+- Memory update → `memory-maintainer` before delivery.
+
+Never spawn a Lead subagent. Never spawn a reviewer subagent; use goldfish review only.
 
 ## Delegation fallback
 

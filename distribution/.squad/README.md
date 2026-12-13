@@ -1,15 +1,15 @@
 # XQ Squad
 
-Repository-native agent squad for Cursor. No hosted service. No database. The Cursor Agent is the interface. This `.squad/` directory is the canonical, runtime-independent source of truth; `.cursor/` only adapts it to the runtime and must not weaken it.
+Repository-native agent squad for Cursor and Codex (CLI, desktop app, IDE extension). No hosted service. No database. The agent session of the runtime that runs the squad is the interface. This `.squad/` directory is the canonical, runtime-independent source of truth; `.cursor/` and `.codex/` only adapt it to each runtime and must not weaken it.
 
 Installed release: see `release_tag` in `.squad/squad.json` (or `.squad/install-state.json`).
-Current upstream release: v3.0.0 — [releases](https://github.com/ExperienceQuality/xq-squad/releases),
+Current upstream release: v3.1.0 — [releases](https://github.com/ExperienceQuality/xq-squad/releases),
 [changelog](https://github.com/ExperienceQuality/xq-squad/blob/main/CHANGELOG.md).
 
 ## Layout
 
 ```text
-AGENTS.md                          # Always-on Lead instructions, managed section
+AGENTS.md                          # Always-on Lead instructions, managed section (portable)
 .cursor/
   rules/xq-squad.mdc               # Always-on Cursor rule (Lead contract pointer)
   agents/                          # Cursor subagents (point to .squad/agents/)
@@ -18,6 +18,11 @@ AGENTS.md                          # Always-on Lead instructions, managed sectio
   skills/caveman/SKILL.md          # Terse caveman session voice
   skills/fetch-openapi-spec/SKILL.md # Sync OpenAPI contracts from xq-luthor
   hooks.json, hooks/xq-squad-*     # Git guard, scope guard, verify reminder
+.codex/
+  agents/                          # Codex role adapters (*.toml → .squad/agents/)
+  rules/git-guard.rules            # prefix_rule prompts for commit/push/PR/release
+  hooks.json, hooks/xq-squad-*     # scope guard + verify reminder (trust required)
+.agents/skills/                    # Shared skills layout (Codex + dual-runtime)
 .squad/
   README.md                        # This file
   squad.json                       # Component catalog and ownership
@@ -35,10 +40,10 @@ AGENTS.md                          # Always-on Lead instructions, managed sectio
 
 ## How to use
 
-1. Install a pinned release: `install.sh --target . --version v3.0.0` (or `curl -LsSf <release>/install.sh | sh -s -- --target . --version v3.0.0`).
-2. Open Cursor Agent on this repository and describe the task in plain language — no commands or special syntax needed. `AGENTS.md` and `.cursor/rules/xq-squad.mdc` make the main agent the Agent Lead automatically.
+1. Install a pinned release: `install.sh --target . --version v3.1.0` (or `curl -LsSf <release>/install.sh | sh -s -- --target . --version v3.1.0`). Optional `--runtime cursor|codex|both` (default `cursor`) selects adapters; choice is stored in install-state and preserved by `update.sh`.
+2. Open the runtime's agent on this repository (Cursor Agent, Codex CLI, Codex desktop, or Codex IDE extension) and describe the task in plain language — no commands or special syntax needed. `AGENTS.md` makes the main agent the Agent Lead; Cursor also loads `.cursor/rules/xq-squad.mdc`.
 3. The Lead reads this README, follows `agents/lead.md`, and invokes the `squad-delivery` skill when useful.
-4. Specialist profiles in `.cursor/agents/` are delegated as Cursor subagents when available; otherwise the Lead performs each role sequentially **except review** (goldfish: you open a new chat — `workflows/goldfish-review.md`).
+4. Specialist profiles are delegated via `.cursor/agents/` (Cursor) or `.codex/agents/*.toml` (Codex) when available; otherwise the Lead performs each role sequentially **except review** (goldfish — `workflows/goldfish-review.md`).
 5. Every delivery reports what changed, which checks ran, review findings, and memory status (`UPDATED`, `UNCHANGED`, or `BLOCKED`).
 6. Upgrade with `update.sh --target . --version vX.Y.Z` (requires Node.js 22 or newer). Never re-run `install.sh` over an existing installation.
 
@@ -50,20 +55,19 @@ AGENTS.md                          # Always-on Lead instructions, managed sectio
 | `analyst` | Repository discovery and impact analysis (read-only). |
 | `implementer` | Assigned code changes following repository conventions. |
 | `tester` | Relevant checks and test execution. |
-| `reviewer` | Goldfish review in a **new chat you open** (`goldfish-review` skill); not a subagent. |
+| `reviewer` | Goldfish review: Cursor = **new chat you open**; Codex = `goldfish-review-codex.mjs` / `codex exec --sandbox read-only --ephemeral`. Not a subagent. |
 | `memory-maintainer` | Durable memory reconciliation and update. |
 
 The Lead never commits, pushes, or opens a PR unless explicitly asked in the
 session. Before any authorized push or PR, it fetches the configured remote
 and rebases the working branch onto the current remote target branch,
 resolves conflicts, and reruns verification. If the rebase cannot complete,
-it reports `BLOCKED` and does not push or open a PR. In Cursor, the
-`xq-squad-git-guard` hook also asks the user to approve each commit, push,
-PR, or release command.
+it reports `BLOCKED` and does not push or open a PR. Runtime adapters may add
+enforcement (Cursor: `xq-squad-git-guard` hook; Codex: rules/hooks as shipped).
 
 ## Skills
 
-Each skill ships in `.cursor/skills/`.
+Skills ship under `.agents/skills/` (shared / Codex) and `.cursor/skills/` (Cursor adapter copy).
 
 - `squad-delivery`: runs the delivery workflow in `workflows/delivery.md` (includes REVIEW).
 - `goldfish-review`: reviewer-only identity in a new chat; paste packet from the Lead.
@@ -100,12 +104,12 @@ ask the user for credentials instead of guessing tokens.
 ## Separate concurrent sessions
 
 Concurrent delivery shipped in 1.1.0 and is opt-in. It works for separate
-Cursor sessions. Ask your Lead to use
+agent sessions on the same repository. Ask your Lead to use
 `workflows/concurrent-delivery.md`; approve each delivery's base, branch,
 worktree path, and exact file/subtree scope before setup. Every delivery uses
 `.squad/worktrees/<delivery-id>` on `squad/<delivery-id>`. Your main checkout
-stays user-owned. Overlapping scopes block without override. In Cursor, open
-each delivery's worktree as its own workspace so the scope guard hook applies.
+stays user-owned. Overlapping scopes block without override. Open each
+delivery's worktree as its own workspace so runtime scope guards apply.
 
 The optional helpers require Node.js 22 or newer and Git worktree support (Git 2.36
 or later) on a local filesystem. The selected base commit must contain
@@ -113,9 +117,13 @@ compatible installed helpers. Installing or updating files in a dirty checkout
 does not put them in that commit; the squad never commits them without your
 authorization.
 
-All linked worktrees share claims under the Git common directory's
-`squad/run/`. Approved setup appends a local `/.squad/worktrees/` exclude entry,
-not a tracked `.gitignore` change. Inspect claims without mutation:
+All linked worktrees share claims under the main checkout's `.squad/run/`
+(outside `.git`, so Codex `workspace-write` can update claims without a writable
+`.git`). Legacy `<git-common-dir>/squad/run/` is copied into `.squad/run/` once
+when present. Approved setup appends local `/.squad/worktrees/` and
+`/.squad/run/` exclude entries under `.git/info/exclude` (needs a writable
+`.git` in Codex — see README Codex sandbox notes). Inspect claims without
+mutation:
 
 ```bash
 node .squad/scripts/delivery-session.mjs status
@@ -139,9 +147,9 @@ is not automatic. Worktrees do not isolate ports, databases, or external
 services, and claims do not police non-squad tools.
 
 Validation status: before 2.0.0, two real CLI sessions of the runtime adapter
-that 2.0.0 retired passed a manual end-to-end gate. No real Cursor session
-has been run yet, and subagent delegation inside a concurrent delivery has
-not been tested.
+that 2.0.0 retired passed a manual end-to-end gate. Real multi-runtime
+concurrent-delivery sessions (Cursor + Codex) and subagent delegation inside
+a concurrent delivery are still being verified under epic #45.
 Scripted fixture tests are not proof of actual two-session runtime
 compatibility.
 
@@ -151,7 +159,7 @@ Squad components inside the consumer repository:
 
 ```mermaid
 flowchart TD
-    U[User prompt in Cursor Agent] --> L[Agent Lead<br/>main session]
+    U[User prompt in agent session] --> L[Agent Lead<br/>main session]
     A[AGENTS.md<br/>always-on contract] --> L
     L --> SK[squad-delivery skill]
     SK --> WF[delivery workflow]

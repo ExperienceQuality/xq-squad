@@ -5,6 +5,11 @@ Each session remains its own Lead. There is no shared Lead or background coordin
 This workflow requires Node.js >=20 and compatible installed delivery helpers.
 Scripted tests do not establish compatibility with two actual runtime sessions.
 
+Claims live under `<main-checkout>/.squad/run/` (shared across linked worktrees,
+writable under Codex `workspace-write`). Git metadata writes (worktree add,
+exclude line, commits) still need a writable `.git` — see the root README Codex
+sandbox notes. Do not combine Codex `--worktree` with this workflow's worktrees.
+
 ## Safety contract
 
 - Every concurrent delivery uses its own branch and worktree. The main checkout

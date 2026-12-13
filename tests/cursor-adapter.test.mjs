@@ -53,7 +53,7 @@ test('cursor subagents reference canonical contracts and keep governance', async
   }
 });
 
-test('validator is Cursor-only: rejects devin_profile, Devin runtimes, .devin paths and a shipped .devin/', async () => {
+test('validator rejects retired Devin keys/paths and unknown runtimes; allows codex', async () => {
   const d = await tmp();
   await cp(DIST, d, { recursive: true });
   const p = path.join(d, '.squad/squad.json');
@@ -71,6 +71,68 @@ test('validator is Cursor-only: rejects devin_profile, Devin runtimes, .devin pa
   assert.match(errors, /runtimes\.devin: unsupported runtime/);
   assert.match(errors, /ownership\.upstream_managed: \.devin\/agents/);
   assert.match(errors, /\.devin\/ must not be shipped/);
+  assert.ok(JSON.parse(readFileSync(path.join(DIST, '.squad/squad.json'), 'utf8')).runtimes.codex);
+  assert.deepEqual(validateAdapters(DIST), []);
+});
+
+test('codex agents and shared .agents/skills validate', async () => {
+  for (const role of ['analyst', 'implementer', 'tester', 'memory-maintainer']) {
+    const text = await readFile(path.join(DIST, `.codex/agents/${role}.toml`), 'utf8');
+    assert.match(text, new RegExp(`^name\\s*=\\s*"${role}"`, 'm'));
+    assert.match(text, /developer_instructions\s*=\s*"""/);
+    assert.match(text, new RegExp(`\\.squad/agents/${role}\\.md`));
+  }
+  for (const name of ['squad-delivery', 'goldfish-review', 'train-me', 'caveman', 'fetch-openapi-spec']) {
+    const fm = parseFrontmatter(await readFile(path.join(DIST, `.agents/skills/${name}/SKILL.md`), 'utf8'));
+    assert.equal(fm.data.name, name);
+    assert.ok(fm.data.description);
+    assert.doesNotMatch(fm.body, /\.cursor\/skills\//);
+  }
+});
+
+const scopeCore = await import(path.join(DIST, '.squad/scripts/scope-guard-core.mjs'));
+const codexScope = await import(path.join(DIST, '.codex/hooks/xq-squad-scope-guard.mjs'));
+const codexVerify = await import(path.join(DIST, '.codex/hooks/xq-squad-verify-reminder.mjs'));
+
+test('apply_patch path parser extracts Add/Update/Delete targets', () => {
+  const cmd = [
+    '*** Begin Patch',
+    '*** Update File: src/a.js',
+    '@@',
+    '-old',
+    '+new',
+    '*** Add File: src/b.js',
+    '+x',
+    '*** Delete File: src/c.js',
+    '*** End Patch',
+  ].join('\n');
+  assert.deepEqual(scopeCore.pathsFromApplyPatch(cmd), ['src/a.js', 'src/b.js', 'src/c.js']);
+});
+
+test('codex scope guard denies out-of-scope apply_patch targets', async () => {
+  delete process.env.CODEX_PROJECT_DIR;
+  const repo = await tmp();
+  const wt = path.join(repo, '.squad/worktrees/d1');
+  await mkdir(path.join(wt, 'src/a'), { recursive: true });
+  const wtReal = realpathSync(wt);
+  const rec = { deliveryId: 'd1', state: 'ACTIVE', worktreePath: wtReal, scope: ['src/a'] };
+  const blocked = await stubHelpers([rec], 'OK', { status: 'BLOCKED', code: 'SCOPE_CONFLICT', violations: [{ reason: 'outside scope' }] });
+  const patch = `*** Begin Patch\n*** Update File: ${path.join(wtReal, 'src/b.js')}\n*** End Patch`;
+  const out = await codexScope.decide(
+    { tool_name: 'apply_patch', tool_input: { command: patch }, workspace_roots: [wtReal] },
+    { helpersRoot: blocked },
+  );
+  assert.equal(out.permission, 'deny');
+});
+
+test('codex verify reminder blocks once via stop_hook_active loop guard', () => {
+  const wt = '/r/.squad/worktrees/d1';
+  const dirty = () => ' M a.js\n';
+  const first = codexVerify.decide({ stop_hook_active: false, workspace_roots: [wt] }, { gitStatus: dirty });
+  assert.equal(first.decision, 'block');
+  assert.match(first.reason, /d1/);
+  assert.deepEqual(codexVerify.decide({ stop_hook_active: true, workspace_roots: [wt] }, { gitStatus: dirty }), {});
+  assert.deepEqual(codexVerify.decide({ stop_hook_active: false, workspace_roots: ['/r'] }, { gitStatus: dirty }), {});
 });
 
 test('canonical .squad contracts are runtime-neutral', async () => {
