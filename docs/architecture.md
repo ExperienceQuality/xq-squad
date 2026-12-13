@@ -3,7 +3,7 @@
 ```text
 .squad/          canonical core — agents, workflows, schemas, scripts, memory, knowledge, state
 .cursor/         Cursor adapter — rules/*.mdc, agents/, skills/, hooks.json + hooks/
-.codex/          Codex adapter — agents/*.toml (rules/, hooks.json as shipped)
+.codex/          Codex adapter — agents/*.toml, rules/, hooks.json + hooks/
 .agents/skills/  shared skills layout for Codex (and dual-runtime installs)
 AGENTS.md        managed section: always-on Lead contract (portable across runtimes)
 ```
@@ -15,11 +15,11 @@ AGENTS.md        managed section: always-on Lead contract (portable across runti
   runtime feature and points to the canonical file instead of copying it.
   Supported runtimes: Cursor and Codex (CLI, desktop app, IDE extension).
   Decision D1 (Cursor-only, 2.0.0) was reversed 2026-12-13 (#45).
-  `scripts/validate-cursor-adapter.mjs` enforces the Cursor adapter formats;
-  Codex validation lands with the installer work (#44).
+  `scripts/validate-cursor-adapter.mjs` and
+  `scripts/validate-codex-adapter.mjs` enforce the adapter formats.
 - **Adapters cannot weaken governance.** Lead ownership, unique delivery IDs,
-  worktree + claim isolation (hard-blocking overlaps, claims in the Git common
-  dir, no auto-expiry), verification before completion, memory status
+  worktree + claim isolation (hard-blocking overlaps, claims under
+  `<main>/.squad/run/`, no auto-expiry), verification before completion, memory status
   reporting, and "no commit/push/PR without authorization" come from core.
   Runtime hooks add enforcement on top; they never replace core checks.
   Runtime subagents (including isolated copies) are not squad isolation.

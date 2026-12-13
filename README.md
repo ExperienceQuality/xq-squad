@@ -41,8 +41,7 @@ flowchart TD
     L -->|delegate| AN[analyst]
     L -->|delegate| IM[implementer]
     L -->|delegate| TE[tester]
-    L -->|paste packet| U2[User opens new chat]
-    U2 --> GR[goldfish reviewer]
+    L -->|review packet| GR[goldfish reviewer<br/>Cursor: new chat / Codex: codex exec]
     L -->|delegate| MM[memory-maintainer]
     AN & IM & TE & MM -.->|fallback: Lead embodies role| L
     L <--> MEM[(.squad/MEMORY.md<br/>memory/*.ndjson)]
@@ -82,7 +81,7 @@ agents. **Review** runs as goldfish review (`workflows/goldfish-review.md`).
 | `analyst` | Subagent/custom agent, or the Lead | Repository discovery and impact analysis | Cursor `readonly: true`; Codex instruction-level read-only (inherits parent sandbox) |
 | `implementer` | Subagent/custom agent, or the Lead | Assigned code changes following repository conventions | `.cursor/agents/` / `.codex/agents/` |
 | `tester` | Subagent/custom agent, or the Lead | Runs the relevant checks and tests | `.cursor/agents/` / `.codex/agents/` |
-| `reviewer` | Goldfish review session | Reviews changes from a four-field packet only | `goldfish-review` skill (Codex automation in #42) |
+| `reviewer` | Goldfish review session | Reviews changes from a four-field packet only | `goldfish-review` skill; Codex via `goldfish-review-codex.mjs` (`codex exec --sandbox read-only --ephemeral`) |
 | `memory-maintainer` | Subagent/custom agent, or the Lead | Reconciles durable memory; reports `UPDATED`, `UNCHANGED`, or `BLOCKED` | `.cursor/agents/` / `.codex/agents/` |
 
 Role contracts live in `.squad/agents/<role>.md`. Runtime adapters point to
@@ -133,7 +132,7 @@ session — use one worktree manager. Cursor concurrent delivery is unchanged.
 
 | Activity | Requirements |
 | --- | --- |
-| Install (`install.sh`) | POSIX `sh`, `git`, `curl`, `tar`, and one SHA-256 tool (`shasum`, `sha256sum`, or `openssl`). The target must be a Git repository without an existing `.squad/` directory. Node.js 22 or newer is optional: without it, POSIX fallbacks handle the `AGENTS.md` merge and install state, but `.cursor/hooks.json` is not written or merged, so the Cursor hooks are **not installed** and their guardrails are unenforced (the installer warns). Install Node 22+ and rerun `update.sh` to add them. |
+| Install (`install.sh`) | POSIX `sh`, `git`, `curl`, `tar`, and one SHA-256 tool (`shasum`, `sha256sum`, or `openssl`). The target must be a Git repository without an existing `.squad/` directory. Node.js 22 or newer is optional: without it, POSIX fallbacks handle the `AGENTS.md` merge and install state, but `.cursor/hooks.json` / `.codex/hooks.json` are not written or merged, so those runtime hooks are **not installed** and their guardrails are unenforced (the installer warns). Install Node 22+ and rerun `update.sh` to add them. |
 | Upgrade (`update.sh`) | Everything install needs, plus Node.js 22 or newer (runs `.squad/scripts/upgrade-managed.mjs` from the new release); `update.sh` refuses to start with an older Node or none. The target must have `.squad/install-state.json`. |
 | Concurrent delivery (opt-in) | Node.js 22 or newer; Git with worktree support (the helpers run `git worktree list --porcelain -z`, which needs Git 2.36 or later); a local filesystem; a base commit that already contains compatible installed `.squad` helpers. |
 | Runtime | Cursor Agent and/or Codex (CLI, desktop app, IDE extension) on the repository. Cursor hooks need Node.js 22 or newer on `PATH`. Without subagents/custom agents, the Lead runs each role itself. Node.js runs the `.squad/scripts/*.mjs` helpers (memory search/update, `fetch-openapi-spec`). |
@@ -188,15 +187,16 @@ bash install.sh --target . --version v3.1.0 --archive squad-v3.1.0.tar.gz --chec
 About the `--yes` warning: the installer checks tracked files with uncommitted
 changes (untracked files are ignored). Changes outside the squad-managed paths
 only print a note. Changes under **`AGENTS.md`**, **`.squad/`**,
-or **`.cursor/`** (and, for `update.sh`, **`.devin/`** from a 1.x install) print a warning listing those files, then ask for
+or **`.cursor/`**, **`.codex/`**, **`.agents/`** (and, for `update.sh`, **`.devin/`** from a 1.x install) print a warning listing those files, then ask for
 confirmation on a TTY, fail without a TTY, or continue with `--yes`.
 
 Existing adapter files are not overwritten. If a file under
-`.cursor/` already exists with different content, the installer keeps it,
-writes the release copy next to it as `<file>.squad-upstream`, leaves it
-consumer-owned, and lists it at the end. An existing `.cursor/hooks.json` is
-merged instead (with Node.js 22 or newer; otherwise it is left untouched and
-the squad hooks are not installed).
+`.cursor/`, `.codex/`, or `.agents/` already exists with different content, the
+installer keeps it, writes the release copy next to it as
+`<file>.squad-upstream`, leaves it consumer-owned, and lists it at the end.
+Existing `.cursor/hooks.json` and `.codex/hooks.json` are merged instead (with
+Node.js 22 or newer; otherwise they are left untouched and the squad hooks are
+not installed).
 
 `install.sh` refuses to run over an existing installation (an existing
 `.squad/` directory). Always use `update.sh` to upgrade.
@@ -236,8 +236,9 @@ there is no terminal.
 `.squad/install-state.json` records a SHA-256 baseline for every managed file.
 
 - **Managed files** (`.cursor/agents/`, `.cursor/skills/`, `.cursor/rules/xq-squad*.mdc`,
-  `.cursor/hooks/xq-squad-*`, `.squad/agents/`, `.squad/workflows/`,
-  `.squad/schemas/`, `.squad/scripts/`, `.squad/README.md`):
+  `.cursor/hooks/xq-squad-*`, `.codex/agents/`, `.codex/rules/`,
+  `.codex/hooks/xq-squad-*`, `.agents/skills/`, `.squad/agents/`,
+  `.squad/workflows/`, `.squad/schemas/`, `.squad/scripts/`, `.squad/README.md`):
   - unchanged by you → replaced with the new release's version;
   - changed by you, unchanged upstream → your version is kept;
   - changed by you and upstream → your file is kept, the new version is
@@ -245,16 +246,17 @@ there is no terminal.
     reported. The baseline is not advanced, so the next update checks it
     again. Merge the two by hand and delete the sidecar.
 - **Merge-managed files**: `AGENTS.md` (see the markers below),
-  `.cursor/hooks.json` (entries whose command is under
-  `.cursor/hooks/xq-squad-*` are replaced; your hooks are kept),
+  `.cursor/hooks.json` and `.codex/hooks.json` (entries whose command is under
+  the matching `xq-squad-*` hooks path are replaced; your hooks are kept),
   `.squad/squad.json`, and `.squad/install-state.json`.
 - **New files** first shipped by a newer release are installed and registered
   in `install-state.json`. If a different file of yours already sits at that
   path, it is kept, the release copy goes to `<file>.squad-upstream`, and the
   conflict is reported.
 - **Consumer-owned files** (`.squad/MEMORY.md`, `.squad/knowledge/`,
-  `.squad/memory/`, and `local-*` files under `.cursor/agents/`, `.cursor/rules/`, `.cursor/skills/`,
-  and `.cursor/hooks/`) are yours. Releases ship nothing under
+  `.squad/memory/`, and `local-*` files under `.cursor/agents/`, `.cursor/rules/`,
+  `.cursor/skills/`, `.cursor/hooks/`, `.codex/agents/`, `.codex/rules/`,
+  `.codex/hooks/`, and `.agents/skills/`) are yours. Releases ship nothing under
   `.squad/knowledge/`, `.squad/memory/`, or the `local-*` paths, so upgrades
   never write there. `.squad/MEMORY.md` is installed once as a starter
   template.
@@ -308,20 +310,26 @@ release version.
 
 ## Usage
 
-After installing, there is nothing to configure — open the consumer
-repository in Cursor and describe your task in Agent chat. The installed
-`AGENTS.md` and `.cursor/rules/xq-squad.mdc` make the Cursor Agent the
-**Agent Lead** automatically; no slash commands or special
-syntax are needed.
+After installing, there is nothing to configure — open the consumer repository
+in the runtime you installed for and describe your task. The managed
+`AGENTS.md` section makes the main agent session the **Agent Lead**; no slash
+commands or special syntax are needed.
 
-**Cursor:** open the repository in Cursor and use Agent chat the same way. The
-always-on rule `.cursor/rules/xq-squad.mdc` makes the Cursor Agent the Lead,
-and the specialists run as Cursor subagents from `.cursor/agents/`. Project
-hooks ask before every `git commit`, `git push`, `gh pr create`, and
-`gh release create`. They also block writes outside a concurrent delivery's
-claimed scope, and send one verification reminder before a dirty delivery
-worktree finishes. Details:
+**Cursor** (`--runtime cursor` or `both`): open the repository in Cursor and
+use Agent chat. The always-on rule `.cursor/rules/xq-squad.mdc` makes the
+Cursor Agent the Lead; specialists run as Cursor subagents from
+`.cursor/agents/`. Project hooks ask before every `git commit`, `git push`,
+`gh pr create`, and `gh release create`. They also block writes outside a
+concurrent delivery's claimed scope, and send one verification reminder
+before a dirty delivery worktree finishes. Details:
 [`docs/cursor-integration.md`](docs/cursor-integration.md).
+
+**Codex** (`--runtime codex` or `both`): open the repository in Codex (CLI,
+desktop app, or IDE extension). `AGENTS.md` is the Lead contract; specialists
+are custom agents from `.codex/agents/*.toml`. Skills load from
+`.agents/skills/`. Trust the project and review each hook hash so
+`.codex/hooks.json` guardrails fire. Details and live-session gaps:
+[`docs/codex-compatibility-report.md`](docs/codex-compatibility-report.md).
 
 Example prompts:
 
@@ -363,8 +371,9 @@ consumer repository without colliding. Ask the Lead to use
   `.squad/worktrees/<delivery-id>` on branch `squad/<delivery-id>`, including
   the first. Each acquisition requires explicit user approval, and the main
   checkout (branch, HEAD, index, dirty files) is never touched.
-- Claims live in a shared registry under the repository's common Git
-  directory, so the main checkout and linked worktrees see the same claims.
+- Claims live under `<main-checkout>/.squad/run/` (shared across linked
+  worktrees; outside `.git` so Codex `workspace-write` can update them).
+  Legacy `<git-common-dir>/squad/run/` is migrated once when present.
   Inspect them without changing anything:
   `node .squad/scripts/delivery-session.mjs status`.
 - Scope conflicts **hard-block**: overlapping path claims fail acquisition
@@ -377,24 +386,28 @@ consumer repository without colliding. Ask the Lead to use
 - Delivery memory goes to `.squad/memory/deliveries/<delivery-id>.ndjson`;
   reconciling it into shared memory is not automatic.
 - In Cursor, open each delivery's worktree as its own workspace so the scope
-  guard hook applies.
+  guard hook applies. In Codex, prefer one worktree manager (squad's or
+  `codex --worktree`, not both); see Codex sandbox notes above for writable
+  `.git` when mutating worktrees/commits.
 - Not isolated: shared ports, databases, external services, and manual edits
   outside claimed paths are outside the protocol's scope.
 
 **Validation status:** before 2.0.0, concurrent delivery was validated
 end-to-end with two real Devin CLI sessions (archived report:
 [`docs/archive/devin-compatibility-report.md`](docs/archive/devin-compatibility-report.md)).
-**It is not yet validated in real Cursor sessions**, and subagent delegation
-inside a concurrent delivery has not been tested; the Cursor adapter is
+**It is not yet validated in real Cursor or Codex sessions**; adapters are
 verified by automated tests only (see
-[`docs/cursor-compatibility-report.md`](docs/cursor-compatibility-report.md)).
+[`docs/cursor-compatibility-report.md`](docs/cursor-compatibility-report.md)
+and
+[`docs/codex-compatibility-report.md`](docs/codex-compatibility-report.md)).
 Claims coordinate cooperating squad sessions only; they cannot police manual
 edits or unrelated tools.
 
 ## Included skills and helpers
 
-Skills install to `.cursor/skills/<name>/SKILL.md` and
-are registered in `.squad/squad.json` under `components.skills`.
+Skills install to `.cursor/skills/<name>/SKILL.md` (Cursor) and
+`.agents/skills/<name>/SKILL.md` (Codex / dual-runtime), and are registered
+in `.squad/squad.json` under `components.skills`.
 
 ### `squad-delivery`
 
@@ -467,9 +480,10 @@ asks before regenerating clients or changing code that uses the contract.
 
 `.squad/scripts/` also ships `memory-search.mjs` and `memory-update.mjs`
 (relevant-memory retrieval and schema-validated NDJSON writes), the
-concurrent-delivery helpers (`delivery-*.mjs`), and the installer/upgrader
-helpers (`merge-agents.mjs`, `merge-cursor-hooks.mjs`,
-`write-install-state.mjs`, `upgrade-managed.mjs`).
+concurrent-delivery helpers (`delivery-*.mjs`), Codex goldfish automation
+(`goldfish-review-codex.mjs`), and the installer/upgrader helpers
+(`merge-agents.mjs`, `merge-cursor-hooks.mjs`, `merge-codex-hooks.mjs`,
+`write-install-state.mjs`, `upgrade-managed.mjs`, `runtime-select.mjs`).
 
 ## What gets installed
 
@@ -477,30 +491,35 @@ Files that land in the consumer repository:
 
 ```text
 AGENTS.md                         # Managed section with the Agent Lead contract (merged into an existing file)
-.cursor/
+.cursor/                          # Present for --runtime cursor|both
   rules/xq-squad.mdc              # Always-on Lead rule for the Cursor Agent
   agents/                         # Cursor subagents for specialist roles
-  skills/                         # squad-delivery, train-me, caveman, fetch-openapi-spec
+  skills/                         # squad-delivery, train-me, caveman, fetch-openapi-spec, goldfish-review
   hooks.json                      # Merge-managed project hooks
   hooks/xq-squad-*.mjs            # git guard, scope guard, verify reminder (+ shared I/O helper)
-.codex/
+.codex/                           # Present for --runtime codex|both
   agents/                         # Codex role adapters (*.toml → .squad/agents/)
+  rules/git-guard.rules           # prefix_rule prompts for commit/push/PR/release
+  hooks.json                      # Merge-managed PreToolUse/Stop hooks
+  hooks/xq-squad-*.mjs            # scope guard, verify reminder (+ shared I/O helper)
+.agents/skills/                   # Present for --runtime codex|both (shared skills layout)
 .squad/
   README.md                       # In-repo guide the Lead reads during discovery
   squad.json                      # Component catalog, runtimes, and ownership classes
   retired.json                    # Files no longer shipped, with the reason
-  install-state.json              # Generated: installed version, managed-file hashes, retired_files
+  install-state.json              # Generated: installed version, runtime, managed-file hashes, retired_files
   MEMORY.md                       # Consumer-owned memory summary (starter template)
   agents/                         # Lead and specialist role contracts
-  workflows/                      # delivery, memory-maintenance, parallel-execution, concurrent-delivery
+  workflows/                      # delivery, goldfish-review, memory-maintenance, parallel-execution, concurrent-delivery
   schemas/                        # squad-config, memory-record, delivery-session JSON schemas
   scripts/                        # Node.js helpers
 ```
 
 Created later, during use: `.squad/knowledge/` and `.squad/memory/`
-(consumer-owned), `.squad/worktrees/` for concurrent deliveries, `openapi/`
-when you fetch specs, and `<file>.squad-upstream` sidecars when an install or
-upgrade keeps one of your files.
+(consumer-owned), `.squad/run/` for concurrent-delivery claims,
+`.squad/worktrees/` for concurrent deliveries, `openapi/` when you fetch
+specs, and `<file>.squad-upstream` sidecars when an install or upgrade keeps
+one of your files.
 
 ## Repository layout
 
@@ -510,10 +529,11 @@ xq-squad/
 │   ├── AGENTS.md
 │   ├── .cursor/             # Cursor adapter
 │   ├── .codex/              # Codex adapter
+│   ├── .agents/skills/      # Shared skills (Codex / dual-runtime)
 │   └── .squad/              # Canonical core
 ├── install.sh               # Consumer installer (POSIX sh)
 ├── update.sh                # Consumer upgrader (POSIX sh)
-├── scripts/                 # validate.sh, validate-squad-config.mjs, validate-cursor-adapter.mjs, package-release.sh
+├── scripts/                 # validate.sh, validate-squad-config.mjs, validate-cursor-adapter.mjs, validate-codex-adapter.mjs, package-release.sh
 ├── tests/                   # Node and shell tests, fixtures
 ├── docs/                    # Architecture, runtime integration, compatibility reports, concurrent-delivery spec and notes
 ├── tasks/                   # Planning notes
@@ -528,7 +548,8 @@ xq-squad/
 Requires Node.js 22 or newer and, for the concurrent-delivery tests, Git 2.36 or
 later. There is no `package.json`; run the scripts directly.
 
-Validate the distribution (also runs `scripts/validate-cursor-adapter.mjs`):
+Validate the distribution (also runs `scripts/validate-cursor-adapter.mjs`
+and `scripts/validate-codex-adapter.mjs`):
 
 ```bash
 bash scripts/validate.sh
@@ -544,6 +565,7 @@ bash tests/install-minimal.test.sh
 bash tests/upgrade.test.sh
 bash tests/e2e.test.sh
 bash tests/install-cursor.test.sh
+bash tests/install-runtime.test.sh
 bash tests/upgrade-retired.test.sh
 bash tests/concurrent-delivery.test.sh
 bash tests/node-floor.test.sh
