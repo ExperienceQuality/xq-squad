@@ -203,9 +203,9 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
   const newFiles = (await listFiles(newDir)).filter((abs) =>
     pathAllowedForRuntime(relative(newDir, abs).split(sep).join('/'), selectedRuntime),
   );
-  const managedFiles = Object.keys(state.managed_files).filter(
-    (p) => !MERGE_MANAGED.has(p) && pathAllowedForRuntime(p, selectedRuntime),
-  );
+  // Still walk every previously managed path so retired adapters (e.g. .devin/)
+  // settle even when outside the selected runtime.
+  const managedFiles = Object.keys(state.managed_files).filter((p) => !MERGE_MANAGED.has(p));
   const appliedSet = new Set();
   const managedSet = new Set(managedFiles);
 
@@ -220,6 +220,11 @@ export async function upgradeManaged(targetDir, newDir, version, { retired = 'ke
       const res = await settleRetired(targetDir, rel, oldHash, lookupRetired(manifest, rel), retired, versionNumber, isConsumerOwned);
       if (res.notice) notices.push(res.notice);
       if (res.keep) retiredFiles[rel] = res.keep;
+      continue;
+    }
+
+    if (!pathAllowedForRuntime(rel, selectedRuntime)) {
+      // Still shipped upstream but not selected for this runtime; leave as-is.
       continue;
     }
 
