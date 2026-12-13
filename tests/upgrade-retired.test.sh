@@ -65,7 +65,7 @@ C="$TMP_BASE/t1"; install_1x "$C"
 OUT="$(update_to "$C" "$REL" --yes </dev/null)" || fail "T1: update failed"
 [ -e "$C/.devin" ] && fail "T1: .devin/ left behind"
 for f in $DEVIN_FILES; do printf '%s\n' "$OUT" | grep -q "removed   $f" || fail "T1: no removal notice for $f"; done
-printf '%s\n' "$OUT" | grep -q 'XQ Squad 2.0.0: the Devin adapter was retired (decision D1: xq-squad supports Cursor only).' || fail "T1: deprecation headline missing"
+printf '%s\n' "$OUT" | grep -q 'XQ Squad 2.0.0: the Devin adapter was retired (decision D1: xq-squad supports Cursor and Codex).' || fail "T1: deprecation headline missing"
 printf '%s\n' "$OUT" | grep -q 'See "Upgrading from 1.x" in the README.' || fail "T1: README pointer missing"
 no_retired_managed "$C" T1
 [ "$(state "$C" s.retired_files)" = '{}' ] || fail "T1: retired_files not empty"
