@@ -50,7 +50,7 @@ grep -qx 'XQ Squad: Node.js 22 or newer is required (found none). Install Node 2
 C="$TMP_BASE/inst20"; new_repo "$C"
 PATH="$FAKE20:$PATH" install_v "$C" v2.0.0 >"$TMP_BASE/o" 2>"$TMP_BASE/e" || fail "install.sh failed with Node 20: $(cat "$TMP_BASE/e")"
 grep -qxF "$HOOK_WARNING" "$TMP_BASE/e" || fail "install.sh Node 20 warning missing"
-[ -f "$C/.cursor/agents/tester.md" ] && [ -f "$C/.squad/squad.json" ] && [ -f "$C/AGENTS.md" ] || fail "install.sh with Node 20 did not install the squad"
+[ -f "$C/.cursor/agents/dev.md" ] && [ -f "$C/.squad/squad.json" ] && [ -f "$C/AGENTS.md" ] || fail "install.sh with Node 20 did not install the squad"
 [ -e "$C/.cursor/hooks.json" ] && fail "hooks.json written without Node 22"
 node -e "process.exit(JSON.parse(require('fs').readFileSync('$C/.squad/install-state.json','utf8')).managed_files['.cursor/hooks.json'] ? 0 : 1)" && fail "unwritten hooks.json recorded as managed"
 grep -q '"retired_files": {}' "$C/.squad/install-state.json" || fail "POSIX state writer missing retired_files"
