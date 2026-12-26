@@ -7,9 +7,10 @@ import { pathToFileURL } from 'node:url';
 
 export const RUNTIMES = new Set(['cursor', 'codex']);
 const COMPONENT_PATH_KEYS = ['path', 'cursor_profile', 'cursor_path', 'codex_profile'];
-export const CURSOR_SUBAGENT_ROLES = ['analyst', 'implementer', 'tester', 'memory-maintainer'];
-export const CODEX_AGENT_ROLES = [...CURSOR_SUBAGENT_ROLES];
-export const CANONICAL_AGENT_ROLES = [...CURSOR_SUBAGENT_ROLES, 'reviewer'];
+export const CURSOR_SUBAGENT_ROLES = ['dev', 'test'];
+export const SQUAD_CANONICAL_AGENT_ROLES = ['analyst', 'implementer', 'tester', 'memory-maintainer', 'reviewer'];
+export const CODEX_AGENT_ROLES = ['analyst', 'implementer', 'tester', 'memory-maintainer'];
+export const CANONICAL_AGENT_ROLES = SQUAD_CANONICAL_AGENT_ROLES;
 /** @deprecated Use CURSOR_SUBAGENT_ROLES or CANONICAL_AGENT_ROLES */
 export const ROLES = CURSOR_SUBAGENT_ROLES;
 const REQUIRED_SKILLS = ['squad-delivery', 'goldfish-review', 'train-me', 'caveman', 'fetch-openapi-spec'];
@@ -51,20 +52,24 @@ export function validateAdapters(dist) {
   }
   if (!has('.cursor/rules/xq-squad.mdc')) err('.cursor/rules/xq-squad.mdc missing');
 
-  for (const role of CANONICAL_AGENT_ROLES) {
+  for (const role of SQUAD_CANONICAL_AGENT_ROLES) {
     const canonical = `.squad/agents/${role}.md`;
     if (!has(canonical)) err(`${canonical} missing`);
   }
   for (const role of CURSOR_SUBAGENT_ROLES) {
-    const canonical = `.squad/agents/${role}.md`;
     const rel = `.cursor/agents/${role}.md`;
     if (!has(rel)) { err(`${rel} missing (cursor adapter)`); continue; }
     const fm = parseFrontmatter(read(rel));
     if (!fm) { err(`${rel}: missing frontmatter`); continue; }
     if (fm.data.name !== role) err(`${rel}: name must be ${role}`);
     if (!fm.data.description) err(`${rel}: missing description`);
-    if (!fm.body.includes(canonical)) err(`${rel}: must reference ${canonical}`);
+    if (!/Never commit, push, or open a PR/i.test(fm.body)) err(`${rel}: must forbid commit/push/PR`);
+    if (!/MEMORY\.md/i.test(fm.body)) err(`${rel}: must mention MEMORY.md constraints`);
+    if (!/when to use/i.test(fm.body)) err(`${rel}: must include playbook pointer index`);
     if ('readonly' in fm.data && !['true', 'false'].includes(fm.data.readonly)) err(`${rel}: readonly must be boolean`);
+  }
+  for (const legacy of ['analyst', 'implementer', 'tester', 'memory-maintainer']) {
+    if (has(`.cursor/agents/${legacy}.md`)) err(`.cursor/agents/${legacy}.md: v4 ships only dev and test subagents`);
   }
 
   const validateSkillTree = (root) => {
