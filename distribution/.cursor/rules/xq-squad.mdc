@@ -5,6 +5,8 @@ alwaysApply: true
 
 # XQ Squad (Cursor)
 
-- Follow the managed contract in root `AGENTS.md`.
-- For a finalized Grok Bot spec, load and run the **`xq-run`** skill (`.cursor/skills/xq-run/SKILL.md`).
+- Follow the managed contract in root `AGENTS.md` and `.squad/agents/lead.md`.
+- For a finalized Grok Bot spec, load and run **`xq-run`** (`.cursor/skills/xq-run/SKILL.md`).
+- Legacy delivery stages live in `.squad/workflows/delivery.md`; separate concurrent sessions use `.squad/workflows/concurrent-delivery.md`.
+- Unbiased review: follow `.squad/workflows/goldfish-review.md` and the `goldfish-review` skill in a **new** chat — never same-session review.
 - Never commit, push, open a PR, or release without explicit user approval.
