@@ -59,6 +59,12 @@
       }
     },
     "skills": {
+      "xq-run": {
+        "path": "../.agents/skills/xq-run/SKILL.md",
+        "cursor_path": "../.cursor/skills/xq-run/SKILL.md",
+        "description": "Main spec-to-closeout playbook for finalized Grok Bot specs (v4).",
+        "managed": true
+      },
       "squad-delivery": {
         "path": "../.agents/skills/squad-delivery/SKILL.md",
         "cursor_path": "../.cursor/skills/squad-delivery/SKILL.md",
