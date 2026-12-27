@@ -24,25 +24,34 @@
         "description": "Main orchestrator. Run in the parent agent session, not as subagent.",
         "managed": true
       },
+      "dev": {
+        "path": "../.cursor/agents/dev.md",
+        "cursor_profile": "../.cursor/agents/dev.md",
+        "description": "Tiny implementation tasks in an assigned worktree (v4).",
+        "managed": true
+      },
+      "test": {
+        "path": "../.cursor/agents/test.md",
+        "cursor_profile": "../.cursor/agents/test.md",
+        "description": "Tiny test and verification tasks in an assigned worktree (v4).",
+        "managed": true
+      },
       "analyst": {
         "path": "agents/analyst.md",
-        "description": "Repository discovery and impact analysis.",
+        "description": "Repository discovery and impact analysis (legacy canonical contract).",
         "managed": true,
-        "cursor_profile": "../.cursor/agents/analyst.md",
         "codex_profile": "../.codex/agents/analyst.toml"
       },
       "implementer": {
         "path": "agents/implementer.md",
-        "description": "Assigned code changes following conventions.",
+        "description": "Assigned code changes following conventions (legacy canonical contract).",
         "managed": true,
-        "cursor_profile": "../.cursor/agents/implementer.md",
         "codex_profile": "../.codex/agents/implementer.toml"
       },
       "tester": {
         "path": "agents/tester.md",
-        "description": "Relevant checks and test execution.",
+        "description": "Relevant checks and test execution (legacy canonical contract).",
         "managed": true,
-        "cursor_profile": "../.cursor/agents/tester.md",
         "codex_profile": "../.codex/agents/tester.toml"
       },
       "reviewer": {
@@ -52,13 +61,24 @@
       },
       "memory-maintainer": {
         "path": "agents/memory-maintainer.md",
-        "description": "Durable memory reconciliation and update.",
+        "description": "Durable memory reconciliation and update (legacy canonical contract).",
         "managed": true,
-        "cursor_profile": "../.cursor/agents/memory-maintainer.md",
         "codex_profile": "../.codex/agents/memory-maintainer.toml"
       }
     },
     "skills": {
+      "dev-change": {
+        "path": "../.agents/skills/dev-change/SKILL.md",
+        "cursor_path": "../.cursor/skills/dev-change/SKILL.md",
+        "description": "Default dev playbook for one tiny scoped change.",
+        "managed": true
+      },
+      "test-verify": {
+        "path": "../.agents/skills/test-verify/SKILL.md",
+        "cursor_path": "../.cursor/skills/test-verify/SKILL.md",
+        "description": "Default test playbook for verification commands and focused tests.",
+        "managed": true
+      },
       "xq-run": {
         "path": "../.agents/skills/xq-run/SKILL.md",
         "cursor_path": "../.cursor/skills/xq-run/SKILL.md",
@@ -188,6 +208,10 @@
         "managed": true
       }
     }
+  },
+  "role_skills": {
+    "dev": ["dev-change"],
+    "test": ["test-verify"]
   },
   "ownership": {
     "upstream_managed": [

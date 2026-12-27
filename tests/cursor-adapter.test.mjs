@@ -40,11 +40,15 @@ test('validator rejects plain .md rules, mismatched skill names, unknown hook ev
 });
 
 test('cursor subagents reference canonical contracts and keep governance', async () => {
-  for (const role of ['analyst', 'implementer', 'tester', 'memory-maintainer']) {
+  for (const role of ['dev', 'test']) {
     const fm = parseFrontmatter(await readFile(path.join(DIST, `.cursor/agents/${role}.md`), 'utf8'));
     assert.equal(fm.data.name, role);
-    assert.match(fm.body, new RegExp(`\\.squad/agents/${role}\\.md`));
+    assert.match(fm.body, /when to use/i);
     assert.match(fm.body, /Never commit, push, or open a PR/);
+    assert.match(fm.body, /MEMORY\.md/);
+  }
+  for (const legacy of ['analyst', 'implementer', 'tester', 'memory-maintainer']) {
+    assert.ok(!existsSync(path.join(DIST, `.cursor/agents/${legacy}.md`)), `legacy ${legacy} must be retired`);
   }
   const rule = await readFile(path.join(DIST, '.cursor/rules/xq-squad.mdc'), 'utf8');
   for (const ref of ['.squad/agents/lead.md', '.squad/workflows/delivery.md', '.squad/workflows/concurrent-delivery.md']) {
@@ -282,6 +286,30 @@ test('upgrade: consumer and upstream both changed -> consumer kept, sidecar writ
   assert.equal(state.managed_files['.cursor/agents/tester.md'], sha(base));
   assert.equal(state.managed_files['.squad/README.md'], sha(base));
   assert.equal(state.managed_files['.squad/agents/tester.md'], sha('new upstream\n'));
+});
+
+test('upgrade keeps consumer local-* cursor skills untouched', async () => {
+  const { target, next } = await fixture(
+    {
+      '.cursor/skills/local-test-api/SKILL.md': ['---\nname: local-test-api\ndescription: mine\n---\nx\n', null],
+      '.cursor/agents/implementer.md': ['old implementer\n', null],
+    },
+    { '.cursor/agents/implementer.md': sha('old implementer\n') },
+  );
+  await writeFile(
+    path.join(next, '.squad/retired.json'),
+    JSON.stringify({
+      version: 1,
+      retired: [{ path: '.cursor/agents/implementer.md', since: '4.0.0', reason: 'v4 dev subagent' }],
+    }),
+  );
+  await mkdir(path.join(next, '.cursor/agents'), { recursive: true });
+  await writeFile(path.join(next, '.cursor/agents/dev.md'), 'dev profile\n');
+  const res = await upgradeManaged(target, next, 'v4.0.0', { retired: 'remove' });
+  assert.equal(await readFile(path.join(target, '.cursor/skills/local-test-api/SKILL.md'), 'utf8'), '---\nname: local-test-api\ndescription: mine\n---\nx\n');
+  assert.ok(!existsSync(path.join(target, '.cursor/agents/implementer.md')));
+  assert.equal(await readFile(path.join(target, '.cursor/agents/dev.md'), 'utf8'), 'dev profile\n');
+  assert.equal(res.conflicts.length, 0);
 });
 
 test('upgrade from a pre-Cursor install adopts .cursor and merges consumer hooks.json', async () => {

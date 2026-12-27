@@ -37,7 +37,7 @@ repack "$OLD" "$REL/squad-v1.4.0.tar.gz"
 # T8 release: v2.0.0 with an upstream change to a shipped file.
 CONFLICT_REL="$TMP_BASE/conflict-rel"; mkdir -p "$CONFLICT_REL" "$TMP_BASE/c8dist"
 tar -xzf "$REL/squad-v2.0.0.tar.gz" -C "$TMP_BASE/c8dist"
-printf 'upstream edit\n' >> "$TMP_BASE/c8dist/.cursor/agents/tester.md"
+printf 'upstream edit\n' >> "$TMP_BASE/c8dist/.cursor/agents/dev.md"
 repack "$TMP_BASE/c8dist" "$CONFLICT_REL/squad-v2.0.0.tar.gz"
 
 # A 1.x install: the 1.x installer copied .devin/ and recorded it as managed
@@ -120,11 +120,11 @@ printf '%s\n' "$OUT" | grep -q 'kept      .devin/agents/analyst.md' || fail "T7:
 
 # T8: a real conflict on a shipped file exits 1; retired notices still print.
 C="$TMP_BASE/t8"; install_1x "$C"
-printf 'consumer edit\n' >> "$C/.cursor/agents/tester.md"
+printf 'consumer edit\n' >> "$C/.cursor/agents/dev.md"
 git -C "$C" -c user.email=t@t -c user.name=t commit -qam edit
 if update_to "$C" "$CONFLICT_REL" --yes </dev/null >"$TMP_BASE/t8.out" 2>"$TMP_BASE/t8.err"; then fail "T8: conflict did not fail the update"; fi
-grep -q '.cursor/agents/tester.md' "$TMP_BASE/t8.err" || fail "T8: conflict not reported"
+grep -q '.cursor/agents/dev.md' "$TMP_BASE/t8.err" || fail "T8: conflict not reported"
 grep -q 'removed   .devin/agents/analyst.md' "$TMP_BASE/t8.out" || fail "T8: retired notices not printed"
-grep -q 'consumer edit' "$C/.cursor/agents/tester.md" || fail "T8: consumer edit lost"
+grep -q 'consumer edit' "$C/.cursor/agents/dev.md" || fail "T8: consumer edit lost"
 
 echo "upgrade-retired tests passed"

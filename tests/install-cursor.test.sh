@@ -15,7 +15,7 @@ bash "$REPO_ROOT/scripts/package-release.sh" --version v1.4.0 --output "$REL" >/
 bash "$REPO_ROOT/scripts/package-release.sh" --version v1.4.0 --output "$TMP_BASE/again" >/dev/null
 cmp -s "$REL/squad-v1.4.0.tar.gz.sha256" "$TMP_BASE/again/squad-v1.4.0.tar.gz.sha256" || fail "packaging is not deterministic"
 LISTING="$(tar -tzf "$REL/squad-v1.4.0.tar.gz")"
-for f in .cursor/rules/xq-squad.mdc .cursor/hooks.json .cursor/agents/tester.md .cursor/skills/squad-delivery/SKILL.md .cursor/hooks/xq-squad-git-guard.mjs .squad/retired.json; do
+for f in .cursor/rules/xq-squad.mdc .cursor/hooks.json .cursor/agents/dev.md .cursor/agents/test.md .cursor/skills/squad-delivery/SKILL.md .cursor/hooks/xq-squad-git-guard.mjs .squad/retired.json; do
   printf '%s\n' "$LISTING" | grep -qx "$f" || fail "archive missing $f"
 done
 printf '%s\n' "$LISTING" | grep -q '^\.devin/' && fail "archive ships .devin/"
@@ -33,15 +33,15 @@ update_v() { bash "$REPO_ROOT/update.sh" --target "$1" --version "$2" --archive 
 # 1. Fresh install into a repo that already has Cursor config.
 C1="$TMP_BASE/c1"; mkdir -p "$C1/.cursor/rules" "$C1/.cursor/agents"; git -C "$C1" init -q
 printf -- '---\ndescription: team\nalwaysApply: true\n---\nteam rule\n' > "$C1/.cursor/rules/team.mdc"
-printf 'consumer tester\n' > "$C1/.cursor/agents/tester.md"
+printf 'consumer dev\n' > "$C1/.cursor/agents/dev.md"
 printf '{"version":1,"hooks":{"afterFileEdit":[{"command":"./fmt.sh"}]}}\n' > "$C1/.cursor/hooks.json"
 OUT="$(install_v "$C1" v1.4.0)"
 grep -q 'team rule' "$C1/.cursor/rules/team.mdc" || fail "consumer rule changed"
-[ "$(cat "$C1/.cursor/agents/tester.md")" = "consumer tester" ] || fail "consumer agent overwritten"
-[ -f "$C1/.cursor/agents/tester.md.squad-upstream" ] || fail "no sidecar for kept consumer agent"
-printf '%s\n' "$OUT" | grep -q '.cursor/agents/tester.md' || fail "kept file not reported"
-state_has "$C1" .cursor/agents/tester.md && fail "kept consumer file recorded as managed"
-state_has "$C1" .cursor/agents/analyst.md || fail ".cursor files not tracked"
+[ "$(cat "$C1/.cursor/agents/dev.md")" = "consumer dev" ] || fail "consumer agent overwritten"
+[ -f "$C1/.cursor/agents/dev.md.squad-upstream" ] || fail "no sidecar for kept consumer agent"
+printf '%s\n' "$OUT" | grep -q '.cursor/agents/dev.md' || fail "kept file not reported"
+state_has "$C1" .cursor/agents/dev.md && fail "kept consumer file recorded as managed"
+state_has "$C1" .cursor/agents/test.md || fail ".cursor files not tracked"
 [ -e "$C1/.devin" ] && fail ".devin installed"
 node -e "
 const h=JSON.parse(require('fs').readFileSync('$C1/.cursor/hooks.json','utf8')).hooks;
@@ -61,8 +61,8 @@ printf 'mine\n' > "$C2/.cursor/rules/local-mine.mdc"
 printf '{"version":1,"hooks":{"stop":[{"command":"./mine.sh"}]}}\n' > "$C2/.cursor/hooks.json"
 update_v "$C2" v1.4.0 >/dev/null
 [ "$(cat "$C2/.cursor/rules/local-mine.mdc")" = "mine" ] || fail "consumer-owned rule changed"
-[ -f "$C2/.cursor/agents/analyst.md" ] || fail ".cursor agents not adopted"
-state_has "$C2" .cursor/agents/analyst.md || fail "adopted files not tracked"
+[ -f "$C2/.cursor/agents/dev.md" ] || fail ".cursor agents not adopted"
+state_has "$C2" .cursor/agents/dev.md || fail "adopted files not tracked"
 node -e "
 const h=JSON.parse(require('fs').readFileSync('$C2/.cursor/hooks.json','utf8')).hooks;
 if(h.stop[0].command!=='./mine.sh'||h.stop.length!==2) process.exit(1);" || fail "consumer stop hook lost"
@@ -72,15 +72,15 @@ update_v "$C2" v1.4.0 | grep -q 'Already at v1.4.0' || fail "repeat update not a
 C3="$TMP_BASE/c3"; mkdir -p "$C3"; git -C "$C3" init -q
 install_v "$C3" v1.3.0 >/dev/null
 update_v "$C3" v1.4.0 >/dev/null
-printf 'consumer edit\n' >> "$C3/.cursor/agents/tester.md"
+printf 'consumer edit\n' >> "$C3/.cursor/agents/dev.md"
 NEXT="$TMP_BASE/next"; mkdir -p "$NEXT"; tar -xzf "$REL/squad-v1.4.0.tar.gz" -C "$NEXT"
-printf 'upstream edit\n' >> "$NEXT/.cursor/agents/tester.md"
+printf 'upstream edit\n' >> "$NEXT/.cursor/agents/dev.md"
 (cd "$NEXT" && find . -type f | sed 's|^\./||' | LC_ALL=C sort > "$TMP_BASE/next-files" && GZIP=-n tar -czf "$REL/squad-v1.4.1.tar.gz" -T "$TMP_BASE/next-files")
 shasum -a 256 "$REL/squad-v1.4.1.tar.gz" | awk '{print $1}' > "$REL/squad-v1.4.1.tar.gz.sha256"
 if update_v "$C3" v1.4.1 >"$TMP_BASE/u3.log" 2>&1; then fail "conflicting update should exit non-zero"; fi
-grep -q '.cursor/agents/tester.md' "$TMP_BASE/u3.log" || fail "conflict not reported"
-grep -q 'consumer edit' "$C3/.cursor/agents/tester.md" || fail "consumer edit lost"
-grep -q 'upstream edit' "$C3/.cursor/agents/tester.md" && fail "upstream silently merged"
-grep -q 'upstream edit' "$C3/.cursor/agents/tester.md.squad-upstream" || fail "sidecar missing"
+grep -q '.cursor/agents/dev.md' "$TMP_BASE/u3.log" || fail "conflict not reported"
+grep -q 'consumer edit' "$C3/.cursor/agents/dev.md" || fail "consumer edit lost"
+grep -q 'upstream edit' "$C3/.cursor/agents/dev.md" && fail "upstream silently merged"
+grep -q 'upstream edit' "$C3/.cursor/agents/dev.md.squad-upstream" || fail "sidecar missing"
 
 echo "install-cursor tests passed"

@@ -4,6 +4,14 @@
     { "prefix": ".devin/", "since": "2.0.0", "decision": "D1",
       "reason": "The Devin adapter was retired: xq-squad supports Cursor and Codex." },
     { "path": ".cursor/agents/reviewer.md", "since": "3.0.0", "decision": "G1",
-      "reason": "Reviewer runs only as goldfish review in a new user-opened chat (#36); Task subagent removed." }
+      "reason": "Reviewer runs only as goldfish review in a new user-opened chat (#36); Task subagent removed." },
+    { "path": ".cursor/agents/analyst.md", "since": "4.0.0", "decision": "V4",
+      "reason": "v4 Cursor subagents are dev and test only; discovery lives in the main agent." },
+    { "path": ".cursor/agents/implementer.md", "since": "4.0.0", "decision": "V4",
+      "reason": "Replaced by dev subagent and dev-* playbooks." },
+    { "path": ".cursor/agents/tester.md", "since": "4.0.0", "decision": "V4",
+      "reason": "Replaced by test subagent and test-* playbooks." },
+    { "path": ".cursor/agents/memory-maintainer.md", "since": "4.0.0", "decision": "V4",
+      "reason": "Main agent owns MEMORY.md updates at closeout in v4." }
   ]
 }
