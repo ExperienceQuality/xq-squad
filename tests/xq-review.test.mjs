@@ -46,6 +46,15 @@ test('xq-review skill contract: timing, packet, verdict, fresh chat, no subagent
     }
     assert.match(skill, /diff range|file list/i);
     assert.doesNotMatch(skill, /codex exec/i);
+    assert.match(skill, /fresh Cloud Agent worker/i);
+    assert.match(skill, /XQ_SQUAD_PROJECT_WORKER/);
+    assert.match(skill, /outside and before/);
+    assert.match(skill, /Read-only reviewer precedence/);
+    assert.match(skill, /dev-change.*test-verify|test-verify.*dev-change/);
+    assert.match(skill, /stop and report the conflict/);
+    assert.match(skill, /new.*Cloud Agent worker/i);
+    assert.match(skill, /Never resume a prior reviewer chat or worker/);
+    assert.match(skill, /directly to the coordinator/);
   }
 });
 
