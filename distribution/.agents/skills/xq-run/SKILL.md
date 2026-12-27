@@ -55,18 +55,25 @@ Keep tasks small enough for one subagent turn in one isolated worktree.
 1. Merge or integrate worktrees into the integration branch per team convention.
 2. Run **all** verification commands from the spec intake.
 3. Report pass/fail/skip with observed output only.
-4. Build the **review packet** (four fields):
-   - **Goal**
-   - **What changed** (concise)
-   - **Verification results**
-   - **Residual risks / open questions**
+4. Build the **review packet** with **only** these four markdown sections (in order). No other sections inside the packet:
+   - `### User request` — verbatim goal/request from the spec
+   - `### Acceptance criteria` — verbatim testable bullets
+   - `### Diff` — unified diff, a bounded diff range (`base...head`), or file list + revision refs for large changes
+   - `### Test commands` — exact verification commands run (no pass/fail narrative)
+
+   Opener (required):
+
+   ```markdown
+   <!-- XQ_SQUAD_XQ_REVIEW_PACKET -->
+   ```
 
 ### Wave 3 — Unbiased review (separate chat)
 
-- Do **not** self-review in this session.
-- User runs **`xq-review`** in a **new** Cursor chat (`.cursor/skills/xq-review/SKILL.md` when shipped) with the packet.
-- User pastes the verdict (`APPROVED` / `CHANGES REQUESTED` / `BLOCKED`) back here.
-- If changes are requested, fix in scoped tasks and repeat Wave 2–3 as needed.
+- Do **not** self-review in this session. No reviewer subagent.
+- Cursor has **no API** to open a visible fresh chat (spike #35). Output a **paste-ready prompt** for the user: wrap the validated packet with `buildPasteReadyPrompt` from `.squad/scripts/xq-review-packet.mjs`, or equivalent wording that loads **`xq-review`**.
+- Instruct the user to open a **new** Cursor chat, paste the prompt as the first message, and run review **after** integration and passing checks.
+- User pastes the full reviewer reply back here. Treat **`## Verdict` / `APPROVED`** as approval; **`CHANGES_REQUESTED`** blocks release until fixed.
+- On **CHANGES_REQUESTED**: fix in scoped `dev`/`test` tasks, repeat Wave 2–3 with a **new** chat and fresh packet (never resume an old reviewer chat).
 
 ### Wave 4 — Release (explicit approval)
 
@@ -86,7 +93,7 @@ Only after review approval:
 
 **Only after verification:**
 
-1. Run cleanup (`.squad/scripts/cleanup.mjs` when shipped): worktrees, temp branches, ephemeral `.squad/run/` leftovers.
+1. Run `node .squad/scripts/cleanup.mjs --verified` (only after outcome verification): worktrees, temp `xq-run/*` branches, ephemeral `.squad/run/` leftovers; use `cleanup.mjs checklist --issue <n>` for closeout bullets.
 2. Close linked GitHub issues the user authorized.
 3. **`MEMORY.md` (main agent only):** if something **durable** changed (conventions, architecture, commands, pitfalls), update `MEMORY.md` (~100-line soft cap). Replace stale bullets; do not append unbounded history. If nothing durable changed, **skip** the edit.
 4. Print a **short final report**: goal, what shipped, verification evidence, review verdict, memory `UPDATED` or `UNCHANGED`, cleanup done.
