@@ -36,7 +36,9 @@ function setupRepo() {
   }
   writeFileSync(join(dir, 'base.txt'), 'base\n');
   git(['add', 'base.txt'], dir);
-  git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'init'], dir);
+  git(['config', 'user.email', 't@t'], dir);
+  git(['config', 'user.name', 't'], dir);
+  git(['commit', '-m', 'init'], dir);
   return dir;
 }
 
@@ -76,10 +78,10 @@ test('integrate reports merge conflicts and aborts without blind resolution', as
   const testWt = join(repo, '.squad/worktrees/test-side');
   writeFileSync(join(devWt, 'shared.txt'), 'from dev\n');
   git(['add', 'shared.txt'], devWt);
-  git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'dev'], devWt);
+  git(['commit', '-m', 'dev'], devWt);
   writeFileSync(join(testWt, 'shared.txt'), 'from test\n');
   git(['add', 'shared.txt'], testWt);
-  git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'test'], testWt);
+  git(['commit', '-m', 'test'], testWt);
 
   await assert.rejects(
     () => integrateTasks(repo, { taskIds: ['dev-side', 'test-side'] }),
@@ -98,10 +100,10 @@ test('integrate merges cleanly when changes are disjoint', async () => {
   const testWt = join(repo, '.squad/worktrees/test-only');
   writeFileSync(join(devWt, 'dev.txt'), 'd\n');
   git(['add', 'dev.txt'], devWt);
-  git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'd'], devWt);
+  git(['commit', '-m', 'd'], devWt);
   writeFileSync(join(testWt, 'test.txt'), 't\n');
   git(['add', 'test.txt'], testWt);
-  git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 't'], testWt);
+  git(['commit', '-m', 't'], testWt);
 
   const result = await integrateTasks(repo, { taskIds: ['dev-only', 'test-only'] });
   assert.deepEqual(result.integrated.sort(), ['dev-only', 'test-only']);

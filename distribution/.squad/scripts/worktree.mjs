@@ -39,8 +39,11 @@ export async function saveState(mainRoot, state) {
   await fs.writeFile(stateFile(mainRoot), `${JSON.stringify(state, null, 2)}\n`);
 }
 
-function gitSync(cwd, args) {
-  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }).trim();
+const GIT_IDENTITY = ['-c', 'user.name=xq-squad', '-c', 'user.email=xq-squad@local'];
+
+function gitSync(cwd, args, { identity = false } = {}) {
+  const prefix = identity ? GIT_IDENTITY : [];
+  return execFileSync('git', ['-C', cwd, ...prefix, ...args], { encoding: 'utf8' }).trim();
 }
 
 function emit(obj, exitCode = 0) {
@@ -134,7 +137,7 @@ export async function integrateTasks(repositoryPath, { intoRef, taskIds } = {}) 
     const task = state.tasks[id];
     if (!task) throw new WorktreeError('UNKNOWN_TASK', id);
     try {
-      gitSync(mainRoot, ['merge', '--no-edit', task.branch]);
+      gitSync(mainRoot, ['merge', '--no-edit', task.branch], { identity: true });
       task.status = 'integrated';
       task.integratedAt = new Date().toISOString();
       integrated.push(id);
