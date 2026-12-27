@@ -85,6 +85,12 @@
         "description": "Main spec-to-closeout playbook for finalized Grok Bot specs (v4).",
         "managed": true
       },
+      "xq-review": {
+        "path": "../.agents/skills/xq-review/SKILL.md",
+        "cursor_path": "../.cursor/skills/xq-review/SKILL.md",
+        "description": "Unbiased reviewer-only skill for xq-run in a separate fresh Cursor chat.",
+        "managed": true
+      },
       "squad-delivery": {
         "path": "../.agents/skills/squad-delivery/SKILL.md",
         "cursor_path": "../.cursor/skills/squad-delivery/SKILL.md",
