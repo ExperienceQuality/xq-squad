@@ -45,7 +45,7 @@ Keep tasks small enough for one subagent turn in one isolated worktree.
 
 ### Wave 1 — Build (`dev` / `test`)
 
-- Use isolated git worktrees (see `.squad/scripts/worktree.mjs` when shipped; until then, use explicit branches/worktrees the repo documents).
+- Use isolated git worktrees via `node .squad/scripts/worktree.mjs create <task-id>` (parallel `dev` + `test` = separate task ids).
 - Delegate to **`dev`** and **`test`** subagents (`.cursor/agents/dev.md`, `.cursor/agents/test.md`). Name a playbook per task (`dev-change`, `test-verify`, or a specialized `dev-*` / `test-*` / consumer `local-*` skill).
 - Each subagent brief: task fields above + memory excerpt (1–3 lines) + playbook skill name + verification commands that apply to that task.
 - Subagents do **not** commit, push, open PRs, or edit `MEMORY.md`.
@@ -86,7 +86,7 @@ Only after review approval:
 
 **Only after verification:**
 
-1. Run cleanup (`.squad/scripts/cleanup.mjs` when shipped): worktrees, temp branches, ephemeral `.squad/run/` leftovers.
+1. Run `node .squad/scripts/cleanup.mjs --verified` (only after outcome verification): worktrees, temp `xq-run/*` branches, ephemeral `.squad/run/` leftovers; use `cleanup.mjs checklist --issue <n>` for closeout bullets.
 2. Close linked GitHub issues the user authorized.
 3. **`MEMORY.md` (main agent only):** if something **durable** changed (conventions, architecture, commands, pitfalls), update `MEMORY.md` (~100-line soft cap). Replace stale bullets; do not append unbounded history. If nothing durable changed, **skip** the edit.
 4. Print a **short final report**: goal, what shipped, verification evidence, review verdict, memory `UPDATED` or `UNCHANGED`, cleanup done.
