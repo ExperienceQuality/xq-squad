@@ -104,6 +104,16 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 const dist = process.env.SQ_DIST;
 const m = JSON.parse(readFileSync(path.join(dist, '.squad/retired.json'), 'utf8'));
+const shipVersion = JSON.parse(readFileSync(path.join(dist, '.squad/squad.json'), 'utf8')).version;
+const parseSemver = (s) => s.split('.').map((n) => Number(n));
+const semverLt = (a, b) => {
+  const A = parseSemver(a);
+  const B = parseSemver(b);
+  for (let i = 0; i < 3; i += 1) {
+    if (A[i] !== B[i]) return A[i] < B[i];
+  }
+  return false;
+};
 const errs = [];
 if (m.version !== 1) errs.push('version must be 1');
 if (!Array.isArray(m.retired)) errs.push('retired must be an array');
@@ -115,8 +125,9 @@ for (const [i, e] of (m.retired || []).entries()) {
   if (('path' in e) === ('prefix' in e)) errs.push(`${at}: needs exactly one of path or prefix`);
   if (!/^\d+\.\d+\.\d+$/.test(e.since || '')) errs.push(`${at}: since must be X.Y.Z`);
   if (typeof e.reason !== 'string' || !e.reason) errs.push(`${at}: reason required`);
-  if (e.path && existsSync(path.join(dist, e.path))) errs.push(`${at}: ${e.path} is still shipped`);
-  if (e.prefix && files.some((f) => f.startsWith(e.prefix))) errs.push(`${at}: files under ${e.prefix} are still shipped`);
+  const futureRetirement = semverLt(shipVersion, e.since);
+  if (e.path && existsSync(path.join(dist, e.path)) && !futureRetirement) errs.push(`${at}: ${e.path} is still shipped`);
+  if (e.prefix && files.some((f) => f.startsWith(e.prefix)) && !futureRetirement) errs.push(`${at}: files under ${e.prefix} are still shipped`);
 }
 for (const x of errs) console.error(`retired.json: ${x}`);
 process.exit(errs.length ? 1 : 0);
