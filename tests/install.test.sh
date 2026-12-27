@@ -12,18 +12,18 @@ git -C "$CONSUMER" init -q
 
 # Build a local release archive
 RELEASE_DIR="$TMP_BASE/releases"
-bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.0 --output "$RELEASE_DIR"
+bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.1 --output "$RELEASE_DIR"
 
 # Test fresh install from local archive
 bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER" \
-  --version v4.0.0 \
-  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256"
+  --version v4.0.1 \
+  --archive "$RELEASE_DIR/squad-v4.0.1.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.1.tar.gz.sha256"
 
 assert_lead_contract_in_managed_section "$CONSUMER/AGENTS.md"
-if ! grep -q 'XQ_SQUAD_MANAGED_START version:v4.0.0' "$CONSUMER/AGENTS.md"; then
-  echo "fresh install AGENTS.md marker version is not v4.0.0" >&2
+if ! grep -q 'XQ_SQUAD_MANAGED_START version:v4.0.1' "$CONSUMER/AGENTS.md"; then
+  echo "fresh install AGENTS.md marker version is not v4.0.1" >&2
   exit 1
 fi
 
@@ -44,9 +44,9 @@ fi
 # Test idempotency: running again should fail because existing installation detected
 if bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER" \
-  --version v4.0.0 \
-  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256" 2>/dev/null; then
+  --version v4.0.1 \
+  --archive "$RELEASE_DIR/squad-v4.0.1.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.1.tar.gz.sha256" 2>/dev/null; then
   echo "install should have failed on existing squad" >&2
   exit 1
 fi
@@ -59,9 +59,9 @@ cp "$REPO_ROOT/tests/fixtures/existing-agents.md" "$CONSUMER2/AGENTS.md"
 
 bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER2" \
-  --version v4.0.0 \
-  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256"
+  --version v4.0.1 \
+  --archive "$RELEASE_DIR/squad-v4.0.1.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.1.tar.gz.sha256"
 
 if ! grep -q 'existing consumer rule' "$CONSUMER2/AGENTS.md"; then
   echo "existing AGENTS.md instructions not preserved" >&2

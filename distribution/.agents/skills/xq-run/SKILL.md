@@ -52,7 +52,7 @@ Keep tasks small enough for one subagent turn in one isolated worktree.
 
 ### Wave 2 — Integrate and check
 
-1. Merge or integrate worktrees into the integration branch per team convention.
+1. Merge or integrate worktrees into the integration branch (for example `node .squad/scripts/worktree.mjs integrate <task-id> …`). **Local integration merges** on the working branch are part of the run and allowed without a separate approval step; **push**, **open/merge PR**, and **release** still need explicit user approval for each action.
 2. Run **all** verification commands from the spec intake.
 3. Report pass/fail/skip with observed output only.
 4. Build the **review packet** with **only** these four markdown sections (in order). No other sections inside the packet:

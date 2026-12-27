@@ -5,7 +5,7 @@ alwaysApply: true
 
 # XQ Squad (Cursor)
 
-- Follow the managed contract in root `AGENTS.md` and `.squad/agents/lead.md`.
+- Follow the managed contract in root **`AGENTS.md`**.
 - For a finalized Grok Bot spec, load and run **`xq-run`** (`.cursor/skills/xq-run/SKILL.md`).
 - Unbiased review: **`xq-review`** in a **new** chat after integrate and checks — never same-session review.
 - Never commit, push, open a PR, or release without explicit user approval.

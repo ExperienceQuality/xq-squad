@@ -35,7 +35,7 @@ bash "$REPO_ROOT/install.sh" \
   --checksum "$RELEASE_DIR/squad-v1.0.0.tar.gz.sha256"
 
 # Simulate consumer modification to a managed file (not AGENTS.md)
-echo "# Consumer override" >> "$CONSUMER/.squad/agents/lead.md"
+echo "# Consumer override" >> "$CONSUMER/.squad/MEMORY.md"
 
 # Simulate consumer-owned delivery memory that must survive the upgrade.
 mkdir -p "$CONSUMER/.squad/memory/deliveries"
@@ -49,9 +49,9 @@ bash "$REPO_ROOT/update.sh" \
   --archive "$RELEASE_DIR/squad-v1.1.0.tar.gz" \
   --checksum "$RELEASE_DIR/squad-v1.1.0.tar.gz.sha256"
 
-# Verify consumer modification preserved in lead.md
-if ! grep -q 'Consumer override' "$CONSUMER/.squad/agents/lead.md"; then
-  echo "consumer modification to .squad/agents/lead.md was not preserved" >&2
+# Verify consumer modification preserved in MEMORY.md
+if ! grep -q 'Consumer override' "$CONSUMER/.squad/MEMORY.md"; then
+  echo "consumer modification to .squad/MEMORY.md was not preserved" >&2
   exit 1
 fi
 

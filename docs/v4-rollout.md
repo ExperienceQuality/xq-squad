@@ -1,11 +1,13 @@
-# xq-squad v4.0.0 — consumer rollout
+# xq-squad v4 — consumer rollout
 
 Release owner: **XQ Squad — Release Manager**. Execute upgrades in consumer repos; do not batch-change repos from the xq-squad repo itself.
 
+**Use [v4.0.1](https://github.com/ExperienceQuality/xq-squad/releases/tag/v4.0.1) or newer** — v4.0.0 shipped a stale `.squad/agents/lead.md`; hold rollout until v4.0.1 is published.
+
 ## Version pins
 
-- Ship `distribution/.squad/squad.json` with `version` / `release_tag` **`4.0.0`** / **`v4.0.0`**.
-- Document the release in root **`CHANGELOG.md`** and root **`README.md`** (install/upgrade examples use `v4.0.0`).
+- Ship `distribution/.squad/squad.json` with `version` / `release_tag` matching the release (currently **`4.0.1`** / **`v4.0.1`**).
+- Document the release in root **`CHANGELOG.md`** and root **`README.md`** (install/upgrade examples use the same `release_tag`).
 - The release PR template no longer requires edits to `.squad/README.md` (retired in v4); pins live in **`squad.json`**, **`CHANGELOG.md`**, and **`README.md`** only.
 
 ## Readable consumers (14)
@@ -31,12 +33,12 @@ Prefer **`git revert`** of the consumer upgrade commit. `update.sh --allow-downg
 ## Upgrade commands (per repo)
 
 ```bash
-# From repo root after downloading the v4.0.0 tarball + checksum from the GitHub release:
+# From repo root after downloading the v4.0.1 tarball + checksum from the GitHub release:
 bash /path/to/xq-squad/update.sh \
   --target . \
-  --version v4.0.0 \
-  --archive squad-v4.0.0.tar.gz \
-  --checksum squad-v4.0.0.tar.gz.sha256 \
+  --version v4.0.1 \
+  --archive squad-v4.0.1.tar.gz \
+  --checksum squad-v4.0.1.tar.gz.sha256 \
   --remove-retired
 ```
 
@@ -44,4 +46,4 @@ Review updater output for hook stripping, protected `MEMORY.md` / `.squad/memory
 
 ## Codex
 
-v4.0.0 is **Cursor-first**. Codex adapters remain in the repository for a follow-up release; CI defers `validate-codex-adapter.mjs` and `install-runtime.test.sh` unless `SQ_VALIDATE_CODEX=1`.
+v4.0.1 is **Cursor-first**. Codex adapters remain in the repository for a follow-up release; CI defers `validate-codex-adapter.mjs` and `install-runtime.test.sh` unless `SQ_VALIDATE_CODEX=1`.

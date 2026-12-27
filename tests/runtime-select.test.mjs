@@ -23,7 +23,7 @@ test('runtime normalize and path filters', () => {
   assert.equal(pathAllowedForRuntime('.codex/agents/a.toml', 'cursor'), false);
   assert.equal(pathAllowedForRuntime('.agents/skills/x/SKILL.md', 'codex'), true);
   assert.equal(pathAllowedForRuntime('.cursor/agents/a.md', 'codex'), false);
-  assert.equal(pathAllowedForRuntime('.squad/agents/lead.md', 'codex'), true);
+  assert.equal(pathAllowedForRuntime('.squad/scripts/worktree.mjs', 'codex'), true);
   assert.deepEqual(adapterRootsForRuntime('both'), ['.cursor', '.codex', '.agents']);
 });
 
