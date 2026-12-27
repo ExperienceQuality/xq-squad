@@ -88,6 +88,34 @@ test('dual-mode entry contract: marker, fail-fast, standalone default, git excep
   assert.match(rule, /alwaysApply: true/);
 });
 
+test('P2 skills: identical copies, worker mode, local subagents unchanged', async () => {
+  for (const name of ['dev-change', 'test-verify', 'xq-review']) {
+    const cursor = await readFile(path.join(DIST, `.cursor/skills/${name}/SKILL.md`), 'utf8');
+    const agents = await readFile(path.join(DIST, `.agents/skills/${name}/SKILL.md`), 'utf8');
+    assert.equal(cursor, agents, `${name} copies must be identical`);
+    assert.doesNotMatch(cursor, /\.cursor\/skills\//);
+  }
+  for (const name of ['dev-change', 'test-verify']) {
+    const skill = await readFile(path.join(DIST, `.cursor/skills/${name}/SKILL.md`), 'utf8');
+    assert.match(skill, /## Standalone Local Mode/);
+    assert.match(skill, /## Project Worker Mode/);
+    assert.match(skill, /XQ_SQUAD_PROJECT_WORKER/);
+    assert.match(skill, /assigned feature branch/);
+    assert.match(skill, /Draft PR/);
+    assert.match(skill, /Branch: <assigned feature branch>/);
+    assert.match(skill, /Draft PR: <URL or none>/);
+    assert.match(skill, /Do not read or edit `\.squad\/MEMORY\.md` directly/);
+    assert.match(skill, /sequentially on the same feature branch/);
+    assert.match(skill, /No commit, push, or PR/);
+  }
+  const testVerify = await readFile(path.join(DIST, '.cursor/skills/test-verify/SKILL.md'), 'utf8');
+  assert.match(testVerify, /Prefer test-only edits unless the Lead or coordinator/);
+  for (const role of ['dev', 'test']) {
+    const body = await readFile(path.join(DIST, `.cursor/agents/${role}.md`), 'utf8');
+    assert.match(body, /Never commit, push, or open a PR/);
+  }
+});
+
 test('validator rejects shipped or referenced lead.md', async () => {
   const d = await tmp();
   await cp(DIST, d, { recursive: true });
