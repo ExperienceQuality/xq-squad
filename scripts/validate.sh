@@ -25,7 +25,17 @@ done
 [[ ! -f "$DIST_DIR/.cursor/hooks.json" ]] || error "v4 must not ship .cursor/hooks.json"
 [[ -e "$DIST_DIR/.devin" ]] && error "distribution/.devin must not exist: the Devin adapter was retired (D1)"
 [[ -f "$DIST_DIR/.squad/retired.json" ]] || error ".squad/retired.json missing"
-[[ -f "$DIST_DIR/.squad/agents/lead.md" ]] || error "Lead contract missing"
+[[ -f "$DIST_DIR/.squad/agents/lead.md" ]] && error "distribution must not ship .squad/agents/lead.md (retired in v4.0.1; use AGENTS.md)"
+while IFS= read -r -d '' f; do
+  case "$f" in
+    */merge-agents.mjs|*/retired.json) continue ;;
+    *)
+      if grep -qF '.squad/agents/lead.md' "$f" 2>/dev/null; then
+        error "shipped file references .squad/agents/lead.md: ${f#"$DIST_DIR"/}"
+      fi
+      ;;
+  esac
+done < <(find "$DIST_DIR" -type f \( -name '*.md' -o -name '*.mdc' -o -name '*.json' -o -name '*.mjs' \) -print0)
 
 # Runtime adapters against documented formats and canonical contracts
 node "${REPO_ROOT}/scripts/validate-cursor-adapter.mjs" "$DIST_DIR" || error "Cursor adapter validation failed"

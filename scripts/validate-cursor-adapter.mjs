@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 export const RUNTIMES = new Set(['cursor', 'codex']);
 const COMPONENT_PATH_KEYS = ['path', 'cursor_profile', 'cursor_path', 'codex_profile'];
 export const CURSOR_SUBAGENT_ROLES = ['dev', 'test'];
-export const SQUAD_CANONICAL_AGENT_ROLES = ['lead'];
+export const SQUAD_CANONICAL_AGENT_ROLES = [];
 export const CODEX_AGENT_ROLES = ['analyst', 'implementer', 'tester', 'memory-maintainer'];
 export const CANONICAL_AGENT_ROLES = SQUAD_CANONICAL_AGENT_ROLES;
 /** @deprecated Use CURSOR_SUBAGENT_ROLES or CANONICAL_AGENT_ROLES */
@@ -58,9 +58,26 @@ export function validateAdapters(dist) {
   if (!rule.includes('xq-run')) err('.cursor/rules/xq-squad.mdc must reference xq-run');
   if (!rule.includes('xq-review')) err('.cursor/rules/xq-squad.mdc must reference xq-review');
 
-  for (const role of SQUAD_CANONICAL_AGENT_ROLES) {
-    const canonical = `.squad/agents/${role}.md`;
-    if (!has(canonical)) err(`${canonical} missing`);
+  if (has('.squad/agents/lead.md')) err('.squad/agents/lead.md must not ship (retired in v4.0.1; Lead contract is in AGENTS.md)');
+  const shipTree = (dir, base = '') => {
+    for (const name of ls(dir)) {
+      const rel = base ? `${base}/${name}` : name;
+      const full = path.join(dist, dir, name);
+      if (statSync(full).isDirectory()) shipTree(path.join(dir, name), rel);
+      else if (
+        !name.endsWith('merge-agents.mjs') && !name.endsWith('retired.json')
+        && /\.(md|mdc|json|mjs)$/.test(name)
+        && read(`${dir}/${name}`).includes('.squad/agents/lead.md')
+      ) {
+        err(`${dir}/${name}: must not reference .squad/agents/lead.md`);
+      }
+    }
+  };
+  if (has('.squad/agents')) shipTree('.squad/agents', '.squad/agents');
+  for (const root of ['.cursor', '.agents', 'AGENTS.md']) {
+    if (has(root) && statSync(path.join(dist, root)).isFile()) {
+      if (read(root).includes('.squad/agents/lead.md')) err(`${root}: must not reference .squad/agents/lead.md`);
+    } else if (has(root)) shipTree(root, root);
   }
   for (const role of CURSOR_SUBAGENT_ROLES) {
     const rel = `.cursor/agents/${role}.md`;
@@ -120,7 +137,7 @@ export function validateAdapters(dist) {
   if (has('.devin')) err('.devin/ must not be shipped: the Devin adapter was retired (D1)');
 
   const squad = JSON.parse(read('.squad/squad.json'));
-  if (squad.version !== '4.0.0') err(`squad.json version must be 4.0.0 for this validator pass (got ${squad.version})`);
+  if (squad.version !== '4.0.1') err(`squad.json version must be 4.0.1 for this validator pass (got ${squad.version})`);
 
   for (const [kind, group] of Object.entries(squad.components || {})) {
     for (const [name, c] of Object.entries(group)) {

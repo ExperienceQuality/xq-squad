@@ -43,7 +43,22 @@ test('cursor subagents and rule reference v4 entrypoints', async () => {
   const rule = await readFile(path.join(DIST, '.cursor/rules/xq-squad.mdc'), 'utf8');
   assert.ok(rule.includes('xq-run'));
   assert.ok(rule.includes('xq-review'));
-  assert.ok(existsSync(path.join(DIST, '.squad/agents/lead.md')));
+  assert.ok(!existsSync(path.join(DIST, '.squad/agents/lead.md')));
+  assert.doesNotMatch(rule, /agents\/lead\.md/);
+});
+
+test('validator rejects shipped or referenced lead.md', async () => {
+  const d = await tmp();
+  await cp(DIST, d, { recursive: true });
+  await mkdir(path.join(d, '.squad/agents'), { recursive: true });
+  await writeFile(path.join(d, '.squad/agents/lead.md'), '# stale\n');
+  let errors = validateAdapters(d).join('\n');
+  assert.match(errors, /lead\.md must not ship/);
+  await rm(path.join(d, '.squad/agents/lead.md'));
+  await writeFile(path.join(d, '.cursor/rules/xq-squad.mdc'), (await readFile(path.join(d, '.cursor/rules/xq-squad.mdc'), 'utf8')) + '\nSee .squad/agents/lead.md\n');
+  errors = validateAdapters(d).join('\n');
+  assert.match(errors, /must not reference .squad\/agents\/lead\.md/);
+  await rm(d, { recursive: true, force: true });
 });
 
 test('validator rejects retired Devin keys/paths', async () => {
@@ -51,7 +66,7 @@ test('validator rejects retired Devin keys/paths', async () => {
   await cp(DIST, d, { recursive: true });
   const p = path.join(d, '.squad/squad.json');
   const squad = JSON.parse(readFileSync(p, 'utf8'));
-  squad.components.agents.lead.devin_profile = '../.devin/agents/analyst.md';
+  squad.components.rules['xq-squad'].devin_profile = '../.devin/agents/analyst.md';
   squad.ownership.upstream_managed.push('.devin/agents/**');
   await writeFile(p, JSON.stringify(squad));
   await mkdir(path.join(d, '.devin/agents'), { recursive: true });

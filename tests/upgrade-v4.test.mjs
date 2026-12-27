@@ -31,9 +31,12 @@ test('retired.json catalogs key v4 removals from v2.1/v3', () => {
     '.squad/workflows/goldfish-review.md',
     '.squad/schemas/delivery-session.schema.json',
     '.squad/scripts/delivery-session.mjs',
+    '.squad/agents/lead.md',
   ]) {
     assert.ok(paths.has(p), `missing retired path ${p}`);
   }
+  const lead = V4_MANIFEST.retired.find((e) => e.path === '.squad/agents/lead.md');
+  assert.equal(lead?.since, '4.0.1');
 });
 const V4_SQUAD = JSON.parse(await readFile(path.join(DIST, '.squad/squad.json'), 'utf8'));
 V4_SQUAD.memory_schema_version = '2.0.0';
@@ -131,6 +134,27 @@ test('v4 upgrade preserves MEMORY.md, .squad/memory/, and .agents/skills/', asyn
   assert.equal(await readFile(path.join(target, '.squad/memory/extra.md'), 'utf8'), 'notes\n');
   assert.equal(await readFile(path.join(target, '.agents/skills/local-foo/SKILL.md'), 'utf8'), 'mine\n');
   assert.equal(existsSync(path.join(target, '.cursor/agents/tester.md')), false);
+});
+
+test('v4.0.1 upgrade removes stale lead.md with --remove-retired', async () => {
+  const target = await tmp();
+  const next = await tmp();
+  const lead = '# stale v3 lead\n';
+  await put(target, '.squad/agents/lead.md', lead);
+  await put(target, 'AGENTS.md', '<!-- XQ_SQUAD_MANAGED_START version:v4.0.0 -->\nx\n<!-- XQ_SQUAD_MANAGED_END -->\n');
+  await put(next, 'AGENTS.md', '<!-- XQ_SQUAD_MANAGED_START version:v4.0.1 -->\nv4\n<!-- XQ_SQUAD_MANAGED_END -->\n');
+  await put(next, '.cursor/agents/dev.md', 'dev\n');
+  await put(next, '.squad/retired.json', JSON.stringify(V4_MANIFEST));
+  const squad = { ...V4_SQUAD, version: '4.0.1', release_tag: 'v4.0.1' };
+  await put(next, '.squad/squad.json', JSON.stringify(squad));
+  await put(target, '.squad/install-state.json', JSON.stringify({
+    version: '4.0.0',
+    memory_schema_version: '2.0.0',
+    managed_files: { '.squad/agents/lead.md': sha(lead) },
+    ownership: squad.ownership,
+  }));
+  await upgradeManaged(target, next, 'v4.0.1', { retired: 'remove' });
+  assert.equal(existsSync(path.join(target, '.squad/agents/lead.md')), false);
 });
 
 test('unparseable hooks.json is reported and left in place', async () => {

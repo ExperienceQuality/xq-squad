@@ -38,6 +38,12 @@
       "reason": "Main agent owns MEMORY.md updates at closeout in v4."
     },
     {
+      "path": ".squad/agents/lead.md",
+      "since": "4.0.1",
+      "decision": "V4",
+      "reason": "Stale v3 lead contract shipped beside v4; the Agent Lead entry is root AGENTS.md and xq-run only."
+    },
+    {
       "path": ".cursor/hooks/xq-squad-git-guard.mjs",
       "since": "4.0.0",
       "decision": "V4",

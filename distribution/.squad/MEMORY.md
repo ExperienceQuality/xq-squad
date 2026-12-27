@@ -1,6 +1,6 @@
 # Squad Memory
 
-This file holds canonical, human-readable knowledge for the repository. Update it during memory maintenance when durable conventions, architecture, or decisions are discovered.
+Consumer-owned repo memory for the main agent. Read once at spec intake; update at **xq-run** closeout only when something durable changed (~100-line soft cap).
 
 ## Repository map
 
@@ -20,4 +20,4 @@ This file holds canonical, human-readable knowledge for the repository. Update i
 
 ## Lessons
 
-*Summarize reusable lessons. Detailed structured records go in `.squad/memory/` as NDJSON.*
+*Summarize reusable lessons from past deliveries.*

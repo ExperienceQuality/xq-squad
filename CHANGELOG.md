@@ -1,5 +1,14 @@
 # Changelog
 
+## [4.0.1] - 2026-12-27
+
+### Fixed
+
+- Removed stale v3 **`distribution/.squad/agents/lead.md`** from the tarball; the Lead contract is only **`AGENTS.md`** + **`xq-run`**. Retire consumer copies with `update.sh --version v4.0.1 --remove-retired`.
+- **`xq-squad.mdc`** no longer points at `lead.md`.
+- **`README.md`** rewritten for the v4 Cursor-first workflow; **Rollback** documents **`git revert`** only (not `update.sh --allow-downgrade` from v4).
+- Starter **`MEMORY.md`** template wording; **`AGENTS.md`** / **`xq-run`** clarify that local **integration merges** are allowed while push/PR/release still need explicit approval.
+
 ## [4.0.0] - 2026-12-27
 
 ### Added
@@ -18,7 +27,7 @@
 
 ### Upgrade
 
-- See `docs/v4.0.0-rollout.md`. Use `update.sh --version v4.0.0 --remove-retired` per repo; rollback via **`git revert`** of the upgrade commit.
+- See `docs/v4-rollout.md`. Use `update.sh --version v4.0.0 --remove-retired` per repo; rollback via **`git revert`** of the upgrade commit.
 
 ## [3.1.0] - 2026-12-13
 
