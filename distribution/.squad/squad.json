@@ -64,6 +64,13 @@
         "managed": true
       }
     },
+    "workflows": {
+      "project-workflow": {
+        "path": "project-workflow.md",
+        "description": "Multi-repo Cursor Project coordinator workflow.",
+        "managed": true
+      }
+    },
     "schemas": {
       "squad-config": {
         "path": "schemas/squad-config.schema.json",
@@ -91,6 +98,7 @@
   },
   "ownership": {
     "upstream_managed": [
+      ".squad/project-workflow.md",
       ".squad/schemas/**",
       ".squad/scripts/**",
       ".cursor/agents/**",
