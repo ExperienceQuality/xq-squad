@@ -35,7 +35,7 @@ bash "$REPO_ROOT/install.sh" \
   --checksum "$RELEASE_DIR/squad-v1.0.0.tar.gz.sha256"
 
 # Simulate consumer modification to a managed file (not AGENTS.md)
-echo "# Consumer override" >> "$CONSUMER/.squad/README.md"
+echo "# Consumer override" >> "$CONSUMER/.squad/agents/lead.md"
 
 # Simulate consumer-owned delivery memory that must survive the upgrade.
 mkdir -p "$CONSUMER/.squad/memory/deliveries"
@@ -49,9 +49,9 @@ bash "$REPO_ROOT/update.sh" \
   --archive "$RELEASE_DIR/squad-v1.1.0.tar.gz" \
   --checksum "$RELEASE_DIR/squad-v1.1.0.tar.gz.sha256"
 
-# Verify consumer modification preserved in README
-if ! grep -q 'Consumer override' "$CONSUMER/.squad/README.md"; then
-  echo "consumer modification to .squad/README.md was not preserved" >&2
+# Verify consumer modification preserved in lead.md
+if ! grep -q 'Consumer override' "$CONSUMER/.squad/agents/lead.md"; then
+  echo "consumer modification to .squad/agents/lead.md was not preserved" >&2
   exit 1
 fi
 
@@ -97,9 +97,9 @@ if ! grep -q 'consumer memory' "$CONSUMER/.squad/memory/deliveries/demo.ndjson";
 fi
 
 # New managed concurrent-delivery helpers present after upgrade
-for m in delivery-scope delivery-registry delivery-worktree delivery-session delivery-verify; do
+for m in worktree cleanup delivery-worktree; do
   if [[ ! -f "$CONSUMER/.squad/scripts/$m.mjs" ]]; then
-    echo "managed concurrent-delivery helper missing after upgrade: $m.mjs" >&2
+    echo "managed v4 helper missing after upgrade: $m.mjs" >&2
     exit 1
   fi
 done

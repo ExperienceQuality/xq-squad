@@ -4,7 +4,7 @@ Install a versioned agent squad into a GitHub repository so Cursor or Codex
 (CLI, desktop app, IDE extension) runs your software tasks through one
 repeatable, verified delivery process.
 
-Current release: **v3.1.0** — see [CHANGELOG.md](CHANGELOG.md) and
+Current release: **v4.0.0** — see [CHANGELOG.md](CHANGELOG.md), [rollout](docs/v4.0.0-rollout.md), and
 [GitHub Releases](https://github.com/ExperienceQuality/xq-squad/releases).
 Prior 2.1.0 fleet rollout: [issue #28](https://github.com/ExperienceQuality/xq-squad/issues/28) (plan document in repo `docs/`).
 Codex support: [epic #45](https://github.com/ExperienceQuality/xq-squad/issues/45).
@@ -142,7 +142,7 @@ session — use one worktree manager. Cursor concurrent delivery is unchanged.
 Pipe the installer straight into `sh` (POSIX-compatible, no download needed):
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh | sh -s -- --target . --version v3.1.0
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.0/install.sh | sh -s -- --target . --version v4.0.0
 ```
 
 Optional `--runtime cursor|codex|both` (default `cursor`) selects which adapters
@@ -155,20 +155,20 @@ If the target repo has uncommitted changes and stdin is not a TTY (e.g. piped or
 CI), the installer refuses to continue — pass `--yes` to proceed non-interactively:
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh | sh -s -- --target . --version v3.1.0 --yes
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.0/install.sh | sh -s -- --target . --version v4.0.0 --yes
 ```
 
 Or download and run it yourself:
 
 ```bash
-curl -fL https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/install.sh -o /tmp/squad-install.sh
-sh /tmp/squad-install.sh --target . --version v3.1.0
+curl -fL https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.0/install.sh -o /tmp/squad-install.sh
+sh /tmp/squad-install.sh --target . --version v4.0.0
 ```
 
 Or use a local archive:
 
 ```bash
-bash install.sh --target . --version v3.1.0 --archive squad-v3.1.0.tar.gz --checksum squad-v3.1.0.tar.gz.sha256
+bash install.sh --target . --version v4.0.0 --archive squad-v4.0.0.tar.gz --checksum squad-v4.0.0.tar.gz.sha256
 ```
 
 ### `install.sh` flags
@@ -206,13 +206,13 @@ not installed).
 Pull a newer release into a consumer repo:
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v3.1.0/update.sh | sh -s -- --target . --version v3.1.0
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.0/update.sh | sh -s -- --target . --version v4.0.0
 ```
 
 Or, from a clone of this repo:
 
 ```bash
-bash update.sh --target /path/to/consumer-repo --version v3.1.0
+bash update.sh --target /path/to/consumer-repo --version v4.0.0
 ```
 
 `update.sh` accepts the same flags as `install.sh` except `--dry-run`. It
@@ -281,7 +281,7 @@ Run the normal update command with the 2.0 release. The updater lists the `.devi
 - files you changed are kept and reported, and the update still succeeds;
 - your `.devin/rules/local-*` and `.devin/agents/local-*` files are never touched.
 
-If you kept the files, delete them later with `update.sh --target . --version v3.1.0 --remove-retired`.
+If you kept the files, delete them later with `update.sh --target . --version v4.0.0 --remove-retired`.
 If you still use Devin, stay on 1.x.
 
 ### Rollback
@@ -365,7 +365,7 @@ Concurrent delivery shipped in 1.1.0 and is **opt-in**. It lets separate agent
 sessions deliver independent work in the same
 consumer repository without colliding. Ask the Lead to use
 `.squad/workflows/concurrent-delivery.md`; the operating procedure is in
-[`distribution/.squad/workflows/concurrent-delivery.md`](distribution/.squad/workflows/concurrent-delivery.md).
+`distribution/.cursor/skills/xq-run/SKILL.md` (v4 spec-to-closeout).
 
 - Every delivery runs in its own Git worktree at
   `.squad/worktrees/<delivery-id>` on branch `squad/<delivery-id>`, including
@@ -577,7 +577,7 @@ tests protocol behavior only, not real runtime compatibility.
 Package a release locally (writes to `.releases/`):
 
 ```bash
-bash scripts/package-release.sh --version v3.1.0
+bash scripts/package-release.sh --version v4.0.0
 ```
 
 ## Releasing

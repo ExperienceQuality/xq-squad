@@ -12,23 +12,23 @@ git -C "$CONSUMER" init -q
 
 # Build a local release archive
 RELEASE_DIR="$TMP_BASE/releases"
-bash "$REPO_ROOT/scripts/package-release.sh" --version v1.0.0 --output "$RELEASE_DIR"
+bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.0 --output "$RELEASE_DIR"
 
 # Test fresh install from local archive
 bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER" \
-  --version v1.0.0 \
-  --archive "$RELEASE_DIR/squad-v1.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v1.0.0.tar.gz.sha256"
+  --version v4.0.0 \
+  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256"
 
 assert_lead_contract_in_managed_section "$CONSUMER/AGENTS.md"
-if ! grep -q 'XQ_SQUAD_MANAGED_START version:v1.0.0' "$CONSUMER/AGENTS.md"; then
-  echo "fresh install AGENTS.md marker version is not v1.0.0" >&2
+if ! grep -q 'XQ_SQUAD_MANAGED_START version:v4.0.0' "$CONSUMER/AGENTS.md"; then
+  echo "fresh install AGENTS.md marker version is not v4.0.0" >&2
   exit 1
 fi
 
 # Verify key files
-for f in AGENTS.md .squad/squad.json .cursor/agents/dev.md .cursor/skills/squad-delivery/SKILL.md; do
+for f in AGENTS.md .squad/squad.json .cursor/agents/dev.md .cursor/skills/xq-run/SKILL.md; do
   if [[ ! -e "$CONSUMER/$f" ]]; then
     echo "Missing $f after install" >&2
     exit 1
@@ -44,9 +44,9 @@ fi
 # Test idempotency: running again should fail because existing installation detected
 if bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER" \
-  --version v1.0.0 \
-  --archive "$RELEASE_DIR/squad-v1.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v1.0.0.tar.gz.sha256" 2>/dev/null; then
+  --version v4.0.0 \
+  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256" 2>/dev/null; then
   echo "install should have failed on existing squad" >&2
   exit 1
 fi
@@ -59,9 +59,9 @@ cp "$REPO_ROOT/tests/fixtures/existing-agents.md" "$CONSUMER2/AGENTS.md"
 
 bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER2" \
-  --version v1.0.0 \
-  --archive "$RELEASE_DIR/squad-v1.0.0.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v1.0.0.tar.gz.sha256"
+  --version v4.0.0 \
+  --archive "$RELEASE_DIR/squad-v4.0.0.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.0.0.tar.gz.sha256"
 
 if ! grep -q 'existing consumer rule' "$CONSUMER2/AGENTS.md"; then
   echo "existing AGENTS.md instructions not preserved" >&2

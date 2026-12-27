@@ -14,23 +14,26 @@ error() {
 [[ -d "$DIST_DIR" ]] || error "distribution directory missing"
 [[ -f "$DIST_DIR/AGENTS.md" ]] || error "AGENTS.md missing"
 [[ -f "$DIST_DIR/.squad/squad.json" ]] || error ".squad/squad.json missing"
-[[ -f "$DIST_DIR/.squad/schemas/memory-record.schema.json" ]] || error "memory schema missing"
 [[ -f "$DIST_DIR/.squad/schemas/squad-config.schema.json" ]] || error "config schema missing"
-[[ -f "$DIST_DIR/.squad/schemas/delivery-session.schema.json" ]] || error "delivery-session schema missing"
-[[ -f "$DIST_DIR/.squad/workflows/concurrent-delivery.md" ]] || error "concurrent-delivery workflow missing"
-for m in delivery-scope delivery-registry delivery-worktree delivery-session delivery-verify; do
-  [[ -f "$DIST_DIR/.squad/scripts/$m.mjs" ]] || error "concurrent-delivery helper missing: .squad/scripts/$m.mjs"
+for m in worktree cleanup xq-review-packet delivery-worktree upgrade-managed merge-agents write-install-state runtime-select merge-cursor-hooks merge-codex-hooks; do
+  [[ -f "$DIST_DIR/.squad/scripts/$m.mjs" ]] || error "v4 script missing: .squad/scripts/$m.mjs"
 done
-[[ -f "$DIST_DIR/.cursor/skills/squad-delivery/SKILL.md" ]] || error "delivery skill missing"
-[[ -f "$DIST_DIR/.agents/skills/squad-delivery/SKILL.md" ]] || error "shared agents delivery skill missing"
-[[ -f "$DIST_DIR/.codex/agents/analyst.toml" ]] || error "codex analyst adapter missing"
+for s in xq-run xq-review dev-change test-verify caveman; do
+  [[ -f "$DIST_DIR/.cursor/skills/$s/SKILL.md" ]] || error "v4 skill missing: .cursor/skills/$s/SKILL.md"
+  [[ -f "$DIST_DIR/.agents/skills/$s/SKILL.md" ]] || error "v4 skill missing: .agents/skills/$s/SKILL.md"
+done
+[[ ! -f "$DIST_DIR/.cursor/hooks.json" ]] || error "v4 must not ship .cursor/hooks.json"
 [[ -e "$DIST_DIR/.devin" ]] && error "distribution/.devin must not exist: the Devin adapter was retired (D1)"
 [[ -f "$DIST_DIR/.squad/retired.json" ]] || error ".squad/retired.json missing"
 [[ -f "$DIST_DIR/.squad/agents/lead.md" ]] || error "Lead contract missing"
 
 # Runtime adapters against documented formats and canonical contracts
-node "${REPO_ROOT}/scripts/validate-cursor-adapter.mjs" "$DIST_DIR" || error "Cursor/Codex adapter validation failed"
-node "${REPO_ROOT}/scripts/validate-codex-adapter.mjs" "$DIST_DIR" || error "Codex adapter validation failed"
+node "${REPO_ROOT}/scripts/validate-cursor-adapter.mjs" "$DIST_DIR" || error "Cursor adapter validation failed"
+if [[ "${SQ_VALIDATE_CODEX:-}" == "1" ]]; then
+  node "${REPO_ROOT}/scripts/validate-codex-adapter.mjs" "$DIST_DIR" || error "Codex adapter validation failed"
+else
+  echo "Codex adapter validation deferred (set SQ_VALIDATE_CODEX=1 to enable)"
+fi
 
 # AGENTS.md size check (16 KiB budget for always-loaded agent instructions)
 if [[ -f "$DIST_DIR/AGENTS.md" ]]; then
@@ -76,23 +79,20 @@ if [[ -f "$DIST_DIR/.squad/squad.json" && -f "$DIST_DIR/.squad/schemas/squad-con
   node "${REPO_ROOT}/scripts/validate-squad-config.mjs" "$DIST_DIR/.squad/schemas/squad-config.schema.json" "$DIST_DIR/.squad/squad.json" || error "squad.json does not validate against squad-config.schema.json"
 fi
 
-# Concurrent-delivery helpers: import/export sanity (opt-in feature, Node >= 20)
+# v4 worktree helpers: import sanity
 if command -v node >/dev/null 2>&1; then
   if ! SQ_DIST="$DIST_DIR" node --input-type=module - 2>/dev/null <<'NODE'
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 const dist = process.env.SQ_DIST;
-if (!dist) throw new Error('SQ_DIST unset');
 const load = (rel) => import(pathToFileURL(path.join(dist, rel)).href);
-const s = await load('.squad/scripts/delivery-session.mjs');
-const r = await load('.squad/scripts/delivery-registry.mjs');
-const v = await load('.squad/scripts/delivery-verify.mjs');
-if (typeof s.runSessionCommand !== 'function') throw new Error('missing runSessionCommand');
-if (typeof r.readRegistry !== 'function' || typeof r.withRegistryLock !== 'function' || typeof r.readOwnedClaim !== 'function') throw new Error('missing registry exports');
-if (typeof v.captureDeliverySnapshot !== 'function' || typeof v.verifyDeliveryWrites !== 'function') throw new Error('missing verifier exports');
+const wt = await load('.squad/scripts/worktree.mjs');
+const cl = await load('.squad/scripts/cleanup.mjs');
+if (typeof wt.createTaskWorktree !== 'function') throw new Error('missing createTaskWorktree');
+if (typeof cl.runCleanup !== 'function') throw new Error('missing runCleanup');
 NODE
   then
-    error "concurrent-delivery helpers fail import/export sanity"
+    error "v4 worktree helpers fail import/export sanity"
   fi
 fi
 

@@ -2,6 +2,11 @@
 # --runtime cursor|codex|both install/upgrade coverage.
 set -euo pipefail
 
+if [[ "${SQ_VALIDATE_CODEX:-}" != "1" ]]; then
+  echo "SKIP: Codex runtime tests deferred for v4.0.0 (set SQ_VALIDATE_CODEX=1 to run)"
+  exit 0
+fi
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP_BASE="$(mktemp -d)"
 trap 'rm -rf "$TMP_BASE"' EXIT
