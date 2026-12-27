@@ -47,6 +47,47 @@ test('cursor subagents and rule reference v4 entrypoints', async () => {
   assert.doesNotMatch(rule, /agents\/lead\.md/);
 });
 
+test('dual-mode entry contract: marker, fail-fast, standalone default, git exception', async () => {
+  const agents = await readFile(path.join(DIST, 'AGENTS.md'), 'utf8');
+  const rule = await readFile(path.join(DIST, '.cursor/rules/xq-squad.mdc'), 'utf8');
+  const marker = '<!-- XQ_SQUAD_PROJECT_WORKER skill:<name> branch:<name> -->';
+
+  assert.ok(agents.includes(marker), 'AGENTS.md missing worker marker syntax');
+  assert.ok(rule.includes(marker), 'rule missing worker marker syntax');
+  assert.match(agents, /## Mode selection/);
+  assert.match(agents, /### Project Worker Mode/);
+  assert.match(agents, /### Standalone Local Mode \(default\)/);
+  assert.match(agents, /Do not fall back to Agent Lead/);
+  assert.match(rule, /do not fall back to Agent Lead/);
+  assert.match(agents, /malformed, duplicated, or incomplete worker marker/);
+  assert.match(agents, /stop and report the problem to the coordinator/);
+  assert.match(rule, /malformed or incomplete, stop and report/);
+  assert.match(agents, /If the worker marker is absent, follow the existing Agent Lead contract/);
+  assert.match(agents, /You are the \*\*Agent Lead\*\*/);
+  assert.match(rule, /Otherwise, for a finalized Grok Bot spec, load and run \*\*`xq-run`\*\*/);
+  assert.match(agents, /XQ_SQUAD_XQ_REVIEW_PACKET/);
+  assert.match(agents, /does not activate or invalidate Project Worker Mode/);
+
+  for (const [label, text] of [['AGENTS.md', agents], ['xq-squad.mdc', rule]]) {
+    assert.match(text, /dev-change/, `${label} git exception must name dev-change`);
+    assert.match(text, /test-verify/, `${label} git exception must name test-verify`);
+    assert.match(text, /Draft PR/, `${label} git exception must limit to Draft PR`);
+    assert.match(text, /assigned feature branch/, `${label} git exception must limit to assigned feature branch`);
+    assert.match(text, /explicit (?:user|human) approval/, `${label} must keep approval gate`);
+  }
+  assert.match(agents, /Git exception \(only `dev-change` and `test-verify`\)/);
+  assert.match(rule, /except\*\* in Project Worker Mode for `dev-change` and `test-verify`/);
+  assert.match(agents, /`xq-review` is always read-only/);
+  assert.match(rule, /Reviewers are always read-only/);
+
+  const size = Buffer.byteLength(agents);
+  assert.ok(size <= 16384, `AGENTS.md exceeds 16 KiB: ${size}`);
+  assert.equal((agents.match(/<!-- XQ_SQUAD_MANAGED_START/g) || []).length, 1);
+  assert.equal((agents.match(/<!-- XQ_SQUAD_MANAGED_END -->/g) || []).length, 1);
+  assert.match(agents, /Agent Lead/);
+  assert.match(rule, /alwaysApply: true/);
+});
+
 test('validator rejects shipped or referenced lead.md', async () => {
   const d = await tmp();
   await cp(DIST, d, { recursive: true });
