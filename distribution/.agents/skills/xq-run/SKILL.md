@@ -45,7 +45,7 @@ Keep tasks small enough for one subagent turn in one isolated worktree.
 
 ### Wave 1 — Build (`dev` / `test`)
 
-- Use isolated git worktrees (see `.squad/scripts/worktree.mjs` when shipped; until then, use explicit branches/worktrees the repo documents).
+- Use isolated git worktrees via `node .squad/scripts/worktree.mjs create <task-id>` (parallel `dev` + `test` = separate task ids).
 - Delegate to **`dev`** and **`test`** subagents (`.cursor/agents/dev.md`, `.cursor/agents/test.md`). Name a playbook per task (`dev-change`, `test-verify`, or a specialized `dev-*` / `test-*` / consumer `local-*` skill).
 - Each subagent brief: task fields above + memory excerpt (1–3 lines) + playbook skill name + verification commands that apply to that task.
 - Subagents do **not** commit, push, open PRs, or edit `MEMORY.md`.
