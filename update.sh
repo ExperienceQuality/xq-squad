@@ -115,22 +115,40 @@ if [ "$VERSION_ORDER" = "same" ]; then
     echo "Already at $VERSION; switching runtime $CURRENT_RUNTIME -> $RUNTIME."
   else
     # An install made without Node 22+ has no squad hooks; rerunning update.sh
-    # at the same version installs them.
+    # at the same version installs them when the release still ships hooks.json.
+    _release_ships_hooks=false
+    if [ -n "$LOCAL_ARCHIVE" ] && [ -f "$LOCAL_ARCHIVE" ]; then
+      if tar -tzf "$LOCAL_ARCHIVE" 2>/dev/null | grep -qE '^\.(cursor|codex)/hooks\.json$'; then
+        _release_ships_hooks=true
+      fi
+    elif [ -f "$TARGET/.squad/squad.json" ]; then
+      if ! node -e "
+        const p = (JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).version || '0')
+          .replace(/^v/, '').split('.').map(Number);
+        process.exit(p[0] >= 4 ? 1 : 0);
+      " "$TARGET/.squad/squad.json" 2>/dev/null; then
+        _release_ships_hooks=false
+      else
+        _release_ships_hooks=true
+      fi
+    fi
     _need_hooks=false
-    case "${RUNTIME:-$CURRENT_RUNTIME}" in
-      cursor|both)
-        if ! { [ -f "$TARGET/.cursor/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.cursor/hooks.json"; }; then
-          _need_hooks=true
-        fi
-        ;;
-    esac
-    case "${RUNTIME:-$CURRENT_RUNTIME}" in
-      codex|both)
-        if ! { [ -f "$TARGET/.codex/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.codex/hooks.json"; }; then
-          _need_hooks=true
-        fi
-        ;;
-    esac
+    if [ "$_release_ships_hooks" = true ]; then
+      case "${RUNTIME:-$CURRENT_RUNTIME}" in
+        cursor|both)
+          if ! { [ -f "$TARGET/.cursor/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.cursor/hooks.json"; }; then
+            _need_hooks=true
+          fi
+          ;;
+      esac
+      case "${RUNTIME:-$CURRENT_RUNTIME}" in
+        codex|both)
+          if ! { [ -f "$TARGET/.codex/hooks.json" ] && grep -q 'xq-squad-' "$TARGET/.codex/hooks.json"; }; then
+            _need_hooks=true
+          fi
+          ;;
+      esac
+    fi
     if [ "$_need_hooks" = true ]; then
       echo "Already at $VERSION, but squad runtime hooks are not installed; installing them."
     else

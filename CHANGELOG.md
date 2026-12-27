@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.0.0] - 2026-12-27
+
+### Added
+
+- **`xq-run`** spec-to-closeout playbook, **`dev`** / **`test`** subagents, **`worktree.mjs`** / **`cleanup.mjs`**, and **`xq-review`** fresh-chat review.
+- `memory_schema_version` **2.0.0** in `squad.json` / `install-state.json`.
+
+### Changed
+
+- **Major:** Cursor-first lean distribution — no Cursor hooks, no `squad-delivery` / concurrent-delivery / goldfish skills in the default adapter set.
+- Upgrade strips squad hook entries when the release ships no `hooks.json`; retirement protects consumer `MEMORY.md`, `.squad/memory/`, `.squad/knowledge/`, and `.agents/skills/`.
+
+### Removed
+
+- Cursor hooks, legacy Cursor subagents (`analyst`, `implementer`, `tester`, `memory-maintainer`), v3 workflows/schemas/delivery scripts from the shipped tarball (see `distribution/.squad/retired.json`).
+
+### Upgrade
+
+- See `docs/v4.0.0-rollout.md`. Use `update.sh --version v4.0.0 --remove-retired` per repo; rollback via **`git revert`** of the upgrade commit.
+
 ## [3.1.0] - 2026-12-13
 
 ### Added
