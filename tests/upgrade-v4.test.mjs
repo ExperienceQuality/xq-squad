@@ -157,6 +157,40 @@ test('v4.0.1 upgrade removes stale lead.md with --remove-retired', async () => {
   assert.equal(existsSync(path.join(target, '.squad/agents/lead.md')), false);
 });
 
+test('consumer-owned MEMORY.md survives managed and untracked upgrades', async () => {
+  const starter = await readFile(path.join(DIST, '.squad/MEMORY.md'), 'utf8');
+  const custom = `${starter}\n## custom\nkeep me\n`;
+  const nextMemory = `${starter}\n# upstream starter change\n`;
+
+  const run = async ({ managed }) => {
+    const target = await tmp();
+    const next = await tmp();
+    await put(target, '.squad/MEMORY.md', custom);
+    await put(target, 'AGENTS.md', '<!-- XQ_SQUAD_MANAGED_START version:v4.0.1 -->\nx\n<!-- XQ_SQUAD_MANAGED_END -->\n');
+    await put(next, 'AGENTS.md', '<!-- XQ_SQUAD_MANAGED_START version:v4.1.0 -->\nv4\n<!-- XQ_SQUAD_MANAGED_END -->\n');
+    await put(next, '.squad/MEMORY.md', nextMemory);
+    await put(next, '.squad/project-workflow.md', 'workflow\n');
+    await put(next, '.squad/retired.json', JSON.stringify(V4_MANIFEST));
+    await put(next, '.squad/squad.json', JSON.stringify(V4_SQUAD));
+    const managed_files = managed ? { '.squad/MEMORY.md': sha(starter) } : {};
+    await put(target, '.squad/install-state.json', JSON.stringify({
+      version: '4.0.1',
+      managed_files,
+      ownership: V4_SQUAD.ownership,
+    }));
+    const res = await upgradeManaged(target, next, 'v4.1.0', { retired: 'remove' });
+    assert.equal(res.conflicts.length, 0, managed ? 'managed MEMORY conflicted' : 'untracked MEMORY conflicted');
+    assert.equal(await readFile(path.join(target, '.squad/MEMORY.md'), 'utf8'), custom);
+    assert.equal(existsSync(path.join(target, '.squad/MEMORY.md.squad-upstream')), false);
+    const state = JSON.parse(await readFile(path.join(target, '.squad/install-state.json'), 'utf8'));
+    assert.equal(state.managed_files['.squad/MEMORY.md'], undefined);
+    assert.ok(state.managed_files['.squad/project-workflow.md']);
+  };
+
+  await run({ managed: true });
+  await run({ managed: false });
+});
+
 test('unparseable hooks.json is reported and left in place', async () => {
   const target = await tmp();
   const next = await tmp();

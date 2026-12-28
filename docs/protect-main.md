@@ -31,3 +31,6 @@ Use this page only if an org owner later chooses to turn on GitHub enforcement.
 ## Note
 
 Repository administration API access may be unavailable to automation; an org owner applies these settings in the UI once CI has produced the check name on a PR.
+
+`main` branch protection is optional and currently **off** on xq-squad. Project Worker Git gates (feature-branch push, Draft PR, no ready/merge/release without human approval) are instruction-enforced unless a consumer repo enables branch protection.
+

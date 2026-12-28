@@ -3,8 +3,8 @@
 Install a versioned **Cursor-first** agent squad into a Git repository so the main
 agent runs finalized specs through one repeatable **spec-to-closeout** flow.
 
-Current release: **v4.0.1** — see [CHANGELOG.md](CHANGELOG.md),
-[consumer rollout](docs/v4-rollout.md) (use **v4.0.1** or newer), and
+Current release: **v4.1.0** — see [CHANGELOG.md](CHANGELOG.md),
+[consumer rollout](docs/v4-rollout.md) (use **v4.1.0** or newer), and
 [GitHub Releases](https://github.com/ExperienceQuality/xq-squad/releases).
 
 ## What it is
@@ -13,10 +13,13 @@ XQ Squad is an installable bundle: a portable Lead contract in `AGENTS.md`, a th
 always-on Cursor rule, on-demand skills (`xq-run`, `xq-review`, role playbooks),
 two focused subagents (`dev`, `test`), and small Node helpers (`worktree.mjs`,
 `cleanup.mjs`). There is no hosted service — only files in your repo plus GitHub
-Release assets (`install.sh`, `update.sh`, tarball, checksum).
+Release assets (`install.sh`, `update.sh`, `bootstrap-project.sh`, tarball, checksum).
 
-**v4.0.1** is **Cursor-first**. Codex adapter parity is deferred to a follow-up
+**v4.1.0** is **Cursor-first**. Codex adapter parity is deferred to a follow-up
 release (validator and Codex install tests stay in-repo behind `SQ_VALIDATE_CODEX=1`).
+Cursor Projects Mode is opt-in: a Project coordinator dispatches workers with
+`XQ_SQUAD_PROJECT_WORKER`. Standalone local sessions stay on Agent Lead + `xq-run`.
+See [docs/cursor-projects.md](docs/cursor-projects.md).
 
 ## How it works
 
@@ -71,22 +74,28 @@ Playbooks: default `dev-change` and `test-verify` skills; add more `dev-*` / `te
 ## Install
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.1/install.sh | sh -s -- --target . --version v4.0.1
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.1.0/install.sh | sh -s -- --target . --version v4.1.0
 ```
 
 Non-interactive (CI or piped) when squad-managed paths are dirty — add `--yes`:
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.1/install.sh | sh -s -- --target . --version v4.0.1 --yes
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.1.0/install.sh | sh -s -- --target . --version v4.1.0 --yes
 ```
 
 Local archive:
 
 ```bash
-bash install.sh --target . --version v4.0.1 --archive squad-v4.0.1.tar.gz --checksum squad-v4.0.1.tar.gz.sha256
+bash install.sh --target . --version v4.1.0 --archive squad-v4.1.0.tar.gz --checksum squad-v4.1.0.tar.gz.sha256
 ```
 
 `install.sh` refuses to run over an existing `.squad/` — use `update.sh` to upgrade.
+
+Project store bootstrap (run inside a Cursor Project):
+
+```bash
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.1.0/bootstrap-project.sh | sh -s -- --scope user --version v4.1.0
+```
 
 ### `install.sh` flags
 
@@ -103,7 +112,7 @@ bash install.sh --target . --version v4.0.1 --archive squad-v4.0.1.tar.gz --chec
 ## Upgrade
 
 ```bash
-curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.0.1/update.sh | sh -s -- --target . --version v4.0.1 --remove-retired
+curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/v4.1.0/update.sh | sh -s -- --target . --version v4.1.0 --remove-retired
 ```
 
 Review updater output (hook stripping on older installs, retired files, protected memory paths) before you commit.
@@ -180,6 +189,7 @@ AGENTS.md                         # Managed Lead contract (appended to existing 
 .squad/
   squad.json, retired.json, install-state.json (generated)
   MEMORY.md                       # Consumer-owned starter template
+  project-workflow.md             # Cursor Project coordinator workflow
   schemas/squad-config.schema.json
   scripts/                        # worktree, cleanup, upgrade helpers
 ```
@@ -191,7 +201,7 @@ Ephemeral (gitignored): `.squad/worktrees/`, `.squad/run/` when used.
 ```text
 xq-squad/
 ├── distribution/          # Consumer tarball contents
-├── install.sh, update.sh
+├── install.sh, update.sh, bootstrap-project.sh
 ├── scripts/               # validate.sh, package-release.sh, validators
 ├── tests/
 ├── docs/                  # architecture, rollout, compatibility reports
@@ -206,7 +216,7 @@ Requires **Node.js 22+** and Git **2.36+** for worktree tests.
 bash scripts/validate.sh
 node --test tests/*.test.mjs
 for t in tests/*.test.sh; do bash "$t"; done
-bash scripts/package-release.sh --version v4.0.1
+bash scripts/package-release.sh --version v4.1.0
 ```
 
 ## Releasing
