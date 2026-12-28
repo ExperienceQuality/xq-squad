@@ -11,13 +11,13 @@ cp -R "$REPO_ROOT/tests/fixtures/sample-consumer" "$CONSUMER"
 git -C "$CONSUMER" init -q
 
 RELEASE_DIR="$TMP_BASE/releases"
-bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.1 --output "$RELEASE_DIR"
+bash "$REPO_ROOT/scripts/package-release.sh" --version v4.1.0 --output "$RELEASE_DIR"
 
 bash "$REPO_ROOT/install.sh" \
   --target "$CONSUMER" \
-  --version v4.0.1 \
-  --archive "$RELEASE_DIR/squad-v4.0.1.tar.gz" \
-  --checksum "$RELEASE_DIR/squad-v4.0.1.tar.gz.sha256"
+  --version v4.1.0 \
+  --archive "$RELEASE_DIR/squad-v4.1.0.tar.gz" \
+  --checksum "$RELEASE_DIR/squad-v4.1.0.tar.gz.sha256"
 
 if ! grep -q 'Use ESM modules' "$CONSUMER/AGENTS.md"; then
   echo "consumer AGENTS.md not preserved" >&2

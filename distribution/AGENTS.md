@@ -1,4 +1,4 @@
-<!-- XQ_SQUAD_MANAGED_START version:v4.0.1 -->
+<!-- XQ_SQUAD_MANAGED_START version:v4.1.0 -->
 *Managed by `ExperienceQuality/xq-squad`. Updates modify only this section.*
 
 # XQ Squad

@@ -57,6 +57,17 @@ export function validateAdapters(dist) {
   const rule = read('.cursor/rules/xq-squad.mdc');
   if (!rule.includes('xq-run')) err('.cursor/rules/xq-squad.mdc must reference xq-run');
   if (!rule.includes('xq-review')) err('.cursor/rules/xq-squad.mdc must reference xq-review');
+  if (!rule.includes('XQ_SQUAD_PROJECT_WORKER')) err('.cursor/rules/xq-squad.mdc must document XQ_SQUAD_PROJECT_WORKER');
+  if (!/do not fall back to Agent Lead/i.test(rule)) err('.cursor/rules/xq-squad.mdc must fail closed on malformed worker briefs');
+  if (!rule.includes('Draft PR')) err('.cursor/rules/xq-squad.mdc must limit Project Worker git writes to Draft PRs');
+  if (has('AGENTS.md')) {
+    const agents = read('AGENTS.md');
+    if (!agents.includes('XQ_SQUAD_PROJECT_WORKER')) err('AGENTS.md must document XQ_SQUAD_PROJECT_WORKER');
+    if (!/Do not fall back to Agent Lead/.test(agents)) err('AGENTS.md must fail closed on malformed worker briefs');
+    if (!agents.includes('Standalone Local Mode')) err('AGENTS.md must keep Standalone Local Mode as the default');
+    if (!agents.includes('Draft PR')) err('AGENTS.md must limit Project Worker git writes to Draft PRs');
+  }
+  if (!has('.squad/project-workflow.md')) err('.squad/project-workflow.md missing');
 
   if (has('.squad/agents/lead.md')) err('.squad/agents/lead.md must not ship (retired in v4.0.1; Lead contract is in AGENTS.md)');
   const shipTree = (dir, base = '') => {
@@ -104,6 +115,15 @@ export function validateAdapters(dist) {
       if (fm.data.name !== name) err(`${rel}: name must match folder ${name}`);
       if (!fm.data.description) err(`${rel}: missing description`);
       if (/\.cursor\/skills\//.test(fm.body)) err(`${rel}: must not hardcode .cursor/skills/ paths`);
+      if (name === 'dev-change' || name === 'test-verify') {
+        if (!fm.body.includes('## Project Worker Mode')) err(`${rel}: missing Project Worker Mode`);
+        if (!fm.body.includes('XQ_SQUAD_PROJECT_WORKER')) err(`${rel}: missing XQ_SQUAD_PROJECT_WORKER`);
+        if (!fm.body.includes('Draft PR')) err(`${rel}: Project Worker Mode must use Draft PRs`);
+      }
+      if (name === 'xq-review') {
+        if (!/fresh Cloud Agent worker/i.test(fm.body)) err(`${rel}: missing Cloud Agent review entry`);
+        if (!fm.body.includes('Read-only reviewer precedence')) err(`${rel}: missing read-only reviewer precedence`);
+      }
     }
     for (const dir of ls(root)) {
       const rel = `${root}/${dir}/SKILL.md`;
@@ -137,7 +157,14 @@ export function validateAdapters(dist) {
   if (has('.devin')) err('.devin/ must not be shipped: the Devin adapter was retired (D1)');
 
   const squad = JSON.parse(read('.squad/squad.json'));
-  if (squad.version !== '4.0.1') err(`squad.json version must be 4.0.1 for this validator pass (got ${squad.version})`);
+  if (squad.version !== '4.1.0') err(`squad.json version must be 4.1.0 for this validator pass (got ${squad.version})`);
+  if (squad.release_tag !== 'v4.1.0') err(`squad.json release_tag must be v4.1.0 for this validator pass (got ${squad.release_tag})`);
+  if (squad.components?.workflows?.['project-workflow']?.path !== 'project-workflow.md') {
+    err('squad.json must register components.workflows.project-workflow');
+  }
+  if (!(squad.ownership?.upstream_managed || []).includes('.squad/project-workflow.md')) {
+    err('squad.json ownership.upstream_managed must include .squad/project-workflow.md');
+  }
 
   for (const [kind, group] of Object.entries(squad.components || {})) {
     for (const [name, c] of Object.entries(group)) {

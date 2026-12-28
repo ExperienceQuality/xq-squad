@@ -25,6 +25,37 @@ done
 [[ ! -f "$DIST_DIR/.cursor/hooks.json" ]] || error "v4 must not ship .cursor/hooks.json"
 [[ -e "$DIST_DIR/.devin" ]] && error "distribution/.devin must not exist: the Devin adapter was retired (D1)"
 [[ -f "$DIST_DIR/.squad/retired.json" ]] || error ".squad/retired.json missing"
+[[ -f "$DIST_DIR/.squad/project-workflow.md" ]] || error ".squad/project-workflow.md missing"
+[[ -f "$REPO_ROOT/bootstrap-project.sh" ]] || error "bootstrap-project.sh missing"
+if [[ -f "$REPO_ROOT/bootstrap-project.sh" ]]; then
+  sh -n "$REPO_ROOT/bootstrap-project.sh" || error "bootstrap-project.sh failed sh -n"
+  if command -v dash >/dev/null 2>&1; then
+    dash -n "$REPO_ROOT/bootstrap-project.sh" || error "bootstrap-project.sh failed dash -n"
+  fi
+  grep -q -- '--version' "$REPO_ROOT/bootstrap-project.sh" || error "bootstrap-project.sh must require --version"
+  grep -q 'checksum mismatch' "$REPO_ROOT/bootstrap-project.sh" || error "bootstrap-project.sh must verify SHA-256"
+fi
+if [[ -f "$DIST_DIR/AGENTS.md" ]] && ! grep -q 'XQ_SQUAD_PROJECT_WORKER' "$DIST_DIR/AGENTS.md"; then
+  error "AGENTS.md missing XQ_SQUAD_PROJECT_WORKER contract"
+fi
+if [[ -f "$DIST_DIR/.cursor/rules/xq-squad.mdc" ]] && ! grep -q 'XQ_SQUAD_PROJECT_WORKER' "$DIST_DIR/.cursor/rules/xq-squad.mdc"; then
+  error "xq-squad.mdc missing XQ_SQUAD_PROJECT_WORKER contract"
+fi
+for s in dev-change test-verify xq-review; do
+  for root in .cursor/skills .agents/skills; do
+    f="$DIST_DIR/$root/$s/SKILL.md"
+    if [[ -f "$f" ]] && ! grep -q 'XQ_SQUAD_PROJECT_WORKER' "$f"; then
+      error "$root/$s/SKILL.md missing XQ_SQUAD_PROJECT_WORKER contract"
+    fi
+  done
+done
+if [[ -f "$DIST_DIR/.squad/squad.json" ]]; then
+  node -e '
+    const s = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+    if (s.components?.workflows?.["project-workflow"]?.path !== "project-workflow.md") process.exit(1);
+    if (!(s.ownership?.upstream_managed || []).includes(".squad/project-workflow.md")) process.exit(2);
+  ' "$DIST_DIR/.squad/squad.json" || error "squad.json missing project-workflow registration"
+fi
 [[ -f "$DIST_DIR/.squad/agents/lead.md" ]] && error "distribution must not ship .squad/agents/lead.md (retired in v4.0.1; use AGENTS.md)"
 while IFS= read -r -d '' f; do
   case "$f" in
@@ -203,7 +234,7 @@ find "$DIST_DIR" -type f \( -name '*.py' -o -name '*.rb' -o -name '*.pl' -o -nam
 done
 
 # Ensure source-only files are not in distribution
-for forbidden in install.sh update.sh scripts tests .git .gitignore README.md CHANGELOG.md CONTRIBUTING.md; do
+for forbidden in install.sh update.sh bootstrap-project.sh scripts tests .git .gitignore README.md CHANGELOG.md CONTRIBUTING.md; do
   if [[ -e "$DIST_DIR/$forbidden" ]]; then
     error "source-only file in distribution: $forbidden"
   fi

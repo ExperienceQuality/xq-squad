@@ -102,6 +102,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: bash scripts/package-release.sh --version "$VERSION" --output .releases
 
+      - name: Require bootstrap-project.sh
+        if: steps.guard.outputs.skipped != 'true'
+        run: |
+          if [[ ! -f bootstrap-project.sh ]]; then
+            echo "Error: bootstrap-project.sh missing; refusing to tag" >&2
+            exit 1
+          fi
+          sh -n bootstrap-project.sh
+
       - name: Create tag
         if: steps.guard.outputs.skipped != 'true'
         env:
@@ -148,7 +157,7 @@ jobs:
             echo "Pinned upgrade command:"
             echo
             echo '```bash'
-            echo "curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/${VERSION}/update.sh | sh -s -- --target . --version ${VERSION}"
+            echo "curl -LsSf https://github.com/ExperienceQuality/xq-squad/releases/download/${VERSION}/update.sh | sh -s -- --target . --version ${VERSION} --remove-retired"
             echo '```'
             echo
             echo "---"
@@ -168,4 +177,4 @@ jobs:
           gh release create "$VERSION" \
             --title "XQ Squad $VERSION" \
             --notes-file "$NOTES_FILE"
-          gh release upload "$VERSION" install.sh update.sh ".releases/squad-${VERSION}.tar.gz" ".releases/squad-${VERSION}.tar.gz.sha256" --clobber
+          gh release upload "$VERSION" install.sh update.sh bootstrap-project.sh ".releases/squad-${VERSION}.tar.gz" ".releases/squad-${VERSION}.tar.gz.sha256" --clobber

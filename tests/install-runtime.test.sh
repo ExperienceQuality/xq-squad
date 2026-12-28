@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [[ "${SQ_VALIDATE_CODEX:-}" != "1" ]]; then
-  echo "SKIP: Codex runtime tests deferred for v4.0.1 (set SQ_VALIDATE_CODEX=1 to run)"
+  echo "SKIP: Codex runtime tests deferred for v4.1.0 (set SQ_VALIDATE_CODEX=1 to run)"
   exit 0
 fi
 

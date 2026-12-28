@@ -22,7 +22,7 @@ repack() { # repack <dir> <archive>
 
 REL="$TMP_BASE/rel"
 bash "$REPO_ROOT/scripts/package-release.sh" --version v1.4.0 --output "$REL" >/dev/null
-bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.1 --output "$REL" >/dev/null
+bash "$REPO_ROOT/scripts/package-release.sh" --version v4.1.0 --output "$REL" >/dev/null
 OLD="$TMP_BASE/old"; mkdir -p "$OLD"; tar -xzf "$REL/squad-v1.4.0.tar.gz" -C "$OLD"
 cp -R "$LEGACY/.devin" "$OLD/.devin"
 rm -f "$OLD/.squad/retired.json"
@@ -34,11 +34,11 @@ s.ownership.consumer_owned.push('.devin/rules/local-*','.devin/agents/local-*');
 require('fs').writeFileSync(f, JSON.stringify(s,null,2)+'\n');"
 repack "$OLD" "$REL/squad-v1.4.0.tar.gz"
 
-# T8 release: v4.0.1 with an upstream change to a shipped file.
+# T8 release: v4.1.0 with an upstream change to a shipped file.
 CONFLICT_REL="$TMP_BASE/conflict-rel"; mkdir -p "$CONFLICT_REL" "$TMP_BASE/c8dist"
-tar -xzf "$REL/squad-v4.0.1.tar.gz" -C "$TMP_BASE/c8dist"
+tar -xzf "$REL/squad-v4.1.0.tar.gz" -C "$TMP_BASE/c8dist"
 printf 'upstream edit\n' >> "$TMP_BASE/c8dist/.cursor/agents/dev.md"
-repack "$TMP_BASE/c8dist" "$CONFLICT_REL/squad-v4.0.1.tar.gz"
+repack "$TMP_BASE/c8dist" "$CONFLICT_REL/squad-v4.1.0.tar.gz"
 
 # A 1.x install: the 1.x installer copied .devin/ and recorded it as managed
 # (the 2.x installer does neither, so both are reproduced here).
@@ -55,7 +55,7 @@ fs.writeFileSync(f, JSON.stringify(s,null,2)+'\n');" $DEVIN_FILES
 }
 update_to() { # update_to <target> <release-dir> [flags...]
   local t="$1" r="$2"; shift 2
-  notty bash "$REPO_ROOT/update.sh" --target "$t" --version v4.0.1 --archive "$r/squad-v4.0.1.tar.gz" --checksum "$r/squad-v4.0.1.tar.gz.sha256" "$@"
+  notty bash "$REPO_ROOT/update.sh" --target "$t" --version v4.1.0 --archive "$r/squad-v4.1.0.tar.gz" --checksum "$r/squad-v4.1.0.tar.gz.sha256" "$@"
 }
 state() { node -e "const s=JSON.parse(require('fs').readFileSync('$1/.squad/install-state.json','utf8')); console.log(JSON.stringify($2))"; }
 no_retired_managed() { [ "$(state "$1" "Object.keys(s.managed_files).filter(k=>k.startsWith('.devin/')).length")" = 0 ] || fail "$2: retired paths left in managed_files"; }
@@ -69,7 +69,7 @@ printf '%s\n' "$OUT" | grep -q 'XQ Squad 2.0.0: the Devin adapter was retired (d
 printf '%s\n' "$OUT" | grep -q 'See "Upgrading from 1.x" in the README.' || fail "T1: README pointer missing"
 no_retired_managed "$C" T1
 [ "$(state "$C" s.retired_files)" = '{}' ] || fail "T1: retired_files not empty"
-[ "$(state "$C" s.version)" = '"4.0.1"' ] || fail "T1: version not 4.0.1"
+[ "$(state "$C" s.version)" = '"4.1.0"' ] || fail "T1: version not 4.1.0"
 
 # T2: non-interactive, no flag -> keep and record in retired_files.
 C="$TMP_BASE/t2"; install_1x "$C"
@@ -105,7 +105,7 @@ printf '%s\n' "$OUT" | grep -q 'Your own .devin/rules/local-\* and .devin/agents
 C="$TMP_BASE/t6"; install_1x "$C"
 update_to "$C" "$REL" </dev/null >/dev/null || fail "T6: first update failed"
 git -C "$C" add -A && git -C "$C" -c user.email=t@t -c user.name=t commit -qm upgraded
-update_to "$C" "$REL" </dev/null | grep -q 'Already at v4.0.1' || fail "T6: plain rerun not a no-op"
+update_to "$C" "$REL" </dev/null | grep -q 'Already at v4.1.0' || fail "T6: plain rerun not a no-op"
 [ -f "$C/.devin/agents/analyst.md" ] || fail "T6: plain rerun removed files"
 OUT="$(update_to "$C" "$REL" --remove-retired </dev/null)" || fail "T6: retired-only pass failed"
 printf '%s\n' "$OUT" | grep -q 'removed   .devin/agents/analyst.md' || fail "T6: no removal notice"
@@ -114,7 +114,7 @@ printf '%s\n' "$OUT" | grep -q 'removed   .devin/agents/analyst.md' || fail "T6:
 
 # T7: piped execution without /dev/tty behaves like T2.
 C="$TMP_BASE/t7"; install_1x "$C"
-OUT="$(cat "$REPO_ROOT/update.sh" | notty sh -s -- --target "$C" --version v4.0.1 --archive "$REL/squad-v4.0.1.tar.gz" --checksum "$REL/squad-v4.0.1.tar.gz.sha256")" || fail "T7: piped update failed"
+OUT="$(cat "$REPO_ROOT/update.sh" | notty sh -s -- --target "$C" --version v4.1.0 --archive "$REL/squad-v4.1.0.tar.gz" --checksum "$REL/squad-v4.1.0.tar.gz.sha256")" || fail "T7: piped update failed"
 for f in $DEVIN_FILES; do [ -f "$C/$f" ] || fail "T7: $f removed without consent"; done
 [ "$(state "$C" "Object.keys(s.retired_files).length")" = 8 ] || fail "T7: retired_files does not list 8 files"
 printf '%s\n' "$OUT" | grep -q 'kept      .devin/agents/analyst.md' || fail "T7: kept notice missing"

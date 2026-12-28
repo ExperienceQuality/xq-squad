@@ -10,8 +10,8 @@ trap 'rm -rf "$TMP_BASE"' EXIT
 
 # Build a local release archive
 RELEASE_DIR="$TMP_BASE/releases"
-bash "$REPO_ROOT/scripts/package-release.sh" --version v4.0.1 --output "$RELEASE_DIR"
-ARCH="$RELEASE_DIR/squad-v4.0.1.tar.gz"
+bash "$REPO_ROOT/scripts/package-release.sh" --version v4.1.0 --output "$RELEASE_DIR"
+ARCH="$RELEASE_DIR/squad-v4.1.0.tar.gz"
 SUM="$ARCH.sha256"
 
 # --- Scenario 1: piped install into a clean repo ---------------------------
@@ -21,7 +21,7 @@ git -C "$CONSUMER" init -q
 
 cat "$REPO_ROOT/install.sh" | sh -s -- \
   --target "$CONSUMER" \
-  --version v4.0.1 \
+  --version v4.1.0 \
   --archive "$ARCH" \
   --checksum "$SUM" \
   --yes
@@ -38,8 +38,8 @@ for f in AGENTS.md \
 done
 
 STATE_VERSION="$(node -e "console.log(JSON.parse(require('fs').readFileSync('$CONSUMER/.squad/install-state.json','utf8')).version)")"
-if [[ "$STATE_VERSION" != "4.0.1" ]]; then
-  echo "expected install-state version 4.0.1, got $STATE_VERSION" >&2
+if [[ "$STATE_VERSION" != "4.1.0" ]]; then
+  echo "expected install-state version 4.1.0, got $STATE_VERSION" >&2
   exit 1
 fi
 
@@ -55,7 +55,7 @@ echo "uncommitted edit" >> "$CONSUMER2/AGENTS.md"
 set +e
 ERR_OUTPUT="$(cat "$REPO_ROOT/install.sh" | sh -s -- \
   --target "$CONSUMER2" \
-  --version v4.0.1 \
+  --version v4.1.0 \
   --archive "$ARCH" \
   --checksum "$SUM" 2>&1)"
 STATUS=$?
@@ -73,7 +73,7 @@ fi
 # --- Scenario 3: same dirty tree with --yes succeeds -----------------------
 cat "$REPO_ROOT/install.sh" | sh -s -- \
   --target "$CONSUMER2" \
-  --version v4.0.1 \
+  --version v4.1.0 \
   --archive "$ARCH" \
   --checksum "$SUM" \
   --yes
@@ -95,7 +95,7 @@ echo "// uncommitted" >> "$CONSUMER3/app.js"
 # No --yes: must still succeed since app.js does not overlap squad paths.
 cat "$REPO_ROOT/install.sh" | sh -s -- \
   --target "$CONSUMER3" \
-  --version v4.0.1 \
+  --version v4.1.0 \
   --archive "$ARCH" \
   --checksum "$SUM"
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.1.0] - 2026-12-28
+
+### Added
+
+- Cursor Projects Mode: dual-mode entry contract, `XQ_SQUAD_PROJECT_WORKER` trigger, Project Worker Mode in `dev-change` / `test-verify` / `xq-review`, multi-repo coordinator workflow `.squad/project-workflow.md`, and release asset `bootstrap-project.sh`.
+- Opt-in Project Worker `dev-change` and `test-verify` workers may commit, push to the assigned feature branch, and open or update a **Draft PR** without separate per-action approval. Ready-for-review, merge, and release still need explicit human approval. Reviewers stay read-only.
+
+### Changed
+
+- **Minor.** Standalone Local Mode remains the default when the worker marker is absent. Consumer-owned paths are unchanged. Consumers jump from v2.1.0 / v3.x / v4.0.1 to **v4.1.0**; use `update.sh --version v4.1.0 --remove-retired`.
+- Upgrade no longer treats consumer-owned **`.squad/MEMORY.md`** as a managed conflict, including the untracked case after a v4.0.1 upgrade.
+
+### Upgrade
+
+- See `docs/v4-rollout.md` and `docs/cursor-projects.md`. Git gates are instruction-enforced unless a consumer enables branch protection (`docs/protect-main.md`). `main` protection is optional and currently off on xq-squad.
+
 ## [4.0.1] - 2026-12-27
 
 ### Fixed

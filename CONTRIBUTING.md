@@ -6,11 +6,11 @@ This repository is the package source. Consumers receive only `distribution/` fi
 
 - Edit consumer-facing behavior in `distribution/`.
 - Edit tooling, tests, and docs at the repository root.
-- Do not place source-only files like `install.sh`, `tests/`, or `.gitignore` inside `distribution/`.
+- Do not place source-only files like `install.sh`, `update.sh`, `bootstrap-project.sh`, `tests/`, or `.gitignore` inside `distribution/`.
 
 ## Installer portability
 
-`install.sh` and `update.sh` must stay POSIX (`sh`-compatible, pipeable via `curl | sh`) and dependency-light:
+`install.sh`, `update.sh`, and `bootstrap-project.sh` must stay POSIX (`sh`-compatible, pipeable via `curl | sh`) and dependency-light:
 
 - Hard requirements: `git`, `curl`, `tar`, and exactly one SHA-256 tool (`shasum`, `sha256sum`, or `openssl` — detected at runtime via `sha256_file`).
 - Node.js 22 or newer is optional for install (POSIX fallbacks cover the AGENTS.md merge and install-state generation; without it the Cursor hooks are not installed and the installer warns) but required for upgrade (`upgrade-managed.mjs`); `update.sh` refuses Node <22 before changing anything.
